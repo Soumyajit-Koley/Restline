@@ -1,4 +1,4 @@
-# Restline
+# Restline [![Restline for Windows 11 x64](https://github.com/Soumyajit-Koley/breakIt/actions/workflows/build-windows.yml/badge.svg)](https://github.com/Soumyajit-Koley/breakIt/actions/workflows/build-windows.yml)
 
 A lightweight Windows 11 eye-break reminder built with Rust and Slint.
 
