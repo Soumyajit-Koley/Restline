@@ -1,5 +1,5 @@
 
-name: Build Restline for Windows 11 x64
+name: Restline for Windows 11 x64
 
 on:
   push:
