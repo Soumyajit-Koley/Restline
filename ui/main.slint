@@ -1,0 +1,421 @@
+import { CheckBox, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+
+component FlatButton inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> active: false;
+    in property <bool> primary: false;
+    in property <bool> disabled: false;
+    callback clicked();
+
+    height: 42px;
+    min-width: 88px;
+    background: root.primary ? #FFFFFF : (root.active ? #1B1B1B : #0B0B0B);
+    border-width: 1px;
+    border-color: root.primary ? #FFFFFF : (root.active ? #444444 : #282828);
+    border-radius: 5px;
+    opacity: root.disabled ? 0.35 : 1.0;
+
+    Text {
+        text: root.label;
+        color: root.primary ? #000000 : #F2F2F2;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        enabled: !root.disabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+component FieldLabel inherits Text {
+    in property <string> label: "";
+    text: root.label;
+    color: #A0A0A0;
+    font-size: 12px;
+    vertical-alignment: center;
+}
+
+component SectionTitle inherits Text {
+    in property <string> label: "";
+    text: root.label;
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+export component MainWindow inherits Window {
+    title: "Restline";
+    preferred-width: 1080px;
+    preferred-height: 800px;
+    min-width: 850px;
+    min-height: 700px;
+    background: #050505;
+    icon: @image-url("../assets/tray.png");
+
+    in-out property <int> active-tab: 0;
+    in-out property <bool> is-running: false;
+    in-out property <bool> is-paused: false;
+    in-out property <string> status-text: "Stopped";
+    in-out property <string> countdown-text: "--:--";
+    in-out property <string> next-break-label: "Start the scheduler to begin";
+    in-out property <string> completed-count: "0";
+    in-out property <string> skipped-count: "0";
+    in-out property <string> break-time: "0s";
+
+    in-out property <string> short-interval-input: "20";
+    in-out property <string> short-duration-input: "20";
+    in-out property <string> long-interval-input: "60";
+    in-out property <string> long-duration-input: "5";
+    in-out property <string> short-postpone-input: "5";
+    in-out property <string> long-postpone-input: "5";
+    in-out property <string> idle-threshold-input: "5";
+    in-out property <bool> idle-detection-enabled: false;
+    in-out property <bool> allow-skip-short: false;
+    in-out property <bool> allow-postpone-short: false;
+    in-out property <bool> allow-skip-long: true;
+    in-out property <bool> allow-postpone-long: true;
+    in-out property <string> settings-status: "Changes apply to this session only.";
+    in-out property <string> short-messages-text: "Look at something in the distance.\nBlink slowly and relax your eyes.\nLet your eyes rest for a moment.";
+    in-out property <string> long-messages-text: "Drink a glass of water.\nStand up and stretch gently.\nRelax your shoulders and neck.\nTake a short walk away from the screen.";
+    in-out property <bool> close-dialog-visible: false;
+
+    callback start-requested();
+    callback pause-resume-requested();
+    callback stop-requested();
+    callback take-break-requested();
+    callback short-messages-edited(text: string);
+    callback long-messages-edited(text: string);
+    callback apply-settings(short-interval: string, short-duration: string, long-interval: string, long-duration: string, short-postpone: string, long-postpone: string, idle-enabled: bool, idle-minutes: string, allow-skip-short: bool, allow-postpone-short: bool, allow-skip-long: bool, allow-postpone-long: bool);
+    callback confirm-minimize();
+    callback confirm-exit();
+
+    VerticalLayout {
+        padding: 28px;
+        spacing: 0px;
+
+        HorizontalLayout {
+            height: 52px;
+            alignment: center;
+            spacing: 12px;
+            Text {
+                text: "RESTLINE";
+                color: #FFFFFF;
+                font-size: 17px;
+                font-weight: 700;
+                letter-spacing: 2px;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 4px;
+                background: root.is-running ? (root.is-paused ? #777777 : #FFFFFF) : #444444;
+                vertical-alignment: center;
+            }
+            Text {
+                text: root.status-text;
+                color: #A0A0A0;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle { height: 1px; background: #242424; }
+        Rectangle { height: 20px; background: transparent; }
+
+        HorizontalLayout {
+            height: 40px;
+            spacing: 8px;
+            FlatButton { label: "Dashboard"; active: root.active-tab == 0; clicked => { root.active-tab = 0; } }
+            FlatButton { label: "Schedule"; active: root.active-tab == 1; clicked => { root.active-tab = 1; } }
+            FlatButton { label: "Messages"; active: root.active-tab == 2; clicked => { root.active-tab = 2; } }
+            FlatButton { label: "Session"; active: root.active-tab == 3; clicked => { root.active-tab = 3; } }
+            FlatButton { label: "Settings"; active: root.active-tab == 4; clicked => { root.active-tab = 4; } }
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+        }
+        Rectangle { height: 24px; background: transparent; }
+
+        ScrollView {
+            vertical-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
+            VerticalLayout {
+                spacing: 0px;
+
+        if root.active-tab == 0: VerticalLayout {
+            spacing: 18px;
+            Text { text: "Dashboard"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
+            Text { text: root.next-break-label; color: #9B9B9B; font-size: 14px; }
+            Rectangle {
+                height: 270px;
+                background: #080808;
+                border-width: 1px;
+                border-color: #242424;
+                border-radius: 8px;
+                VerticalLayout {
+                    padding: 26px;
+                    alignment: center;
+                    spacing: 12px;
+                    Text { text: "NEXT REMINDER"; color: #8F8F8F; font-size: 11px; letter-spacing: 1.6px; }
+                    Text { text: root.countdown-text; color: #FFFFFF; font-size: 76px; font-weight: 300; horizontal-alignment: center; }
+                    Text { text: root.is-paused ? "The scheduler is paused" : (root.is-running ? "Time remaining" : "Scheduler stopped"); color: #8F8F8F; font-size: 13px; }
+                    Rectangle { height: 8px; }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 10px;
+                        FlatButton { label: root.is-running ? (root.is-paused ? "Resume" : "Pause") : "Start"; primary: true; clicked => { if (root.is-running) { root.pause-resume-requested(); } else { root.start-requested(); } } }
+                        FlatButton { label: "Stop"; disabled: !root.is-running; clicked => { root.stop-requested(); } }
+                        FlatButton { label: "Take break now"; disabled: !root.is-running || root.is-paused; clicked => { root.take-break-requested(); } }
+                    }
+                }
+            }
+            SectionTitle { label: "This session"; }
+            HorizontalLayout {
+                spacing: 12px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 112px;
+                    background: #0D0D0D;
+                    border-width: 1px; border-color: #242424; border-radius: 6px;
+                    VerticalLayout { padding: 16px; spacing: 9px;
+                        Text { text: root.completed-count; color: #FFFFFF; font-size: 28px; font-weight: 600; }
+                        Text { text: "Completed breaks"; color: #909090; font-size: 12px; }
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 112px;
+                    background: #0D0D0D;
+                    border-width: 1px; border-color: #242424; border-radius: 6px;
+                    VerticalLayout { padding: 16px; spacing: 9px;
+                        Text { text: root.skipped-count; color: #FFFFFF; font-size: 28px; font-weight: 600; }
+                        Text { text: "Skipped breaks"; color: #909090; font-size: 12px; }
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 112px;
+                    background: #0D0D0D;
+                    border-width: 1px; border-color: #242424; border-radius: 6px;
+                    VerticalLayout { padding: 16px; spacing: 9px;
+                        Text { text: root.break-time; color: #FFFFFF; font-size: 28px; font-weight: 600; }
+                        Text { text: "Time spent on breaks"; color: #909090; font-size: 12px; }
+                    }
+                }
+            }
+            Text { text: "Session values are held in memory and are cleared when Restline exits."; color: #666666; font-size: 11px; }
+        }
+
+        if root.active-tab == 1: VerticalLayout {
+            spacing: 16px;
+            Text { text: "Schedule"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
+            Text { text: "Every 20 minutes, look at an object at least 20 feet away for 20 seconds. Change the timings for this session below."; color: #929292; font-size: 13px; }
+            Rectangle { height: 8px; background: transparent; }
+            SectionTitle { label: "Short eye break"; }
+            HorizontalLayout {
+                spacing: 12px;
+                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px; height: 94px;
+                    VerticalLayout { padding: 14px; spacing: 8px; FieldLabel { label: "Work interval (minutes)"; } LineEdit { text <=> root.short-interval-input; placeholder-text: "20"; } }
+                }
+                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px; height: 94px;
+                    VerticalLayout { padding: 14px; spacing: 8px; FieldLabel { label: "Break duration (seconds)"; } LineEdit { text <=> root.short-duration-input; placeholder-text: "20"; } }
+                }
+            }
+            SectionTitle { label: "Long break"; }
+            HorizontalLayout {
+                spacing: 12px;
+                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px; height: 94px;
+                    VerticalLayout { padding: 14px; spacing: 8px; FieldLabel { label: "Interval (minutes)"; } LineEdit { text <=> root.long-interval-input; placeholder-text: "60"; } }
+                }
+                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px; height: 94px;
+                    VerticalLayout { padding: 14px; spacing: 8px; FieldLabel { label: "Duration (minutes)"; } LineEdit { text <=> root.long-duration-input; placeholder-text: "5"; } }
+                }
+            }
+            SectionTitle { label: "Short-break controls"; }
+            HorizontalLayout { spacing: 18px;
+                CheckBox { text: "Allow Skip"; checked <=> root.allow-skip-short; }
+                CheckBox { text: "Allow Postpone"; checked <=> root.allow-postpone-short; }
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+                FieldLabel { label: "Postpone (minutes)"; }
+                LineEdit { width: 80px; text <=> root.short-postpone-input; placeholder-text: "5"; }
+            }
+            SectionTitle { label: "Long-break controls"; }
+            HorizontalLayout { spacing: 18px;
+                CheckBox { text: "Allow Skip"; checked <=> root.allow-skip-long; }
+                CheckBox { text: "Allow Postpone"; checked <=> root.allow-postpone-long; }
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+                FieldLabel { label: "Postpone (minutes)"; }
+                LineEdit { width: 80px; text <=> root.long-postpone-input; placeholder-text: "5"; }
+            }
+            HorizontalLayout { alignment: end;
+                FlatButton { label: "Apply schedule"; primary: true; clicked => { root.apply-settings(root.short-interval-input, root.short-duration-input, root.long-interval-input, root.long-duration-input, root.short-postpone-input, root.long-postpone-input, root.idle-detection-enabled, root.idle-threshold-input, root.allow-skip-short, root.allow-postpone-short, root.allow-skip-long, root.allow-postpone-long); } }
+            }
+            Text { text: root.settings-status; color: #777777; font-size: 11px; wrap: word-wrap; }
+        }
+
+        if root.active-tab == 2: VerticalLayout {
+            spacing: 14px;
+            Text { text: "Messages"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
+            Text { text: "Edit one message per line. Add a line to create a message; remove a line to delete it. A non-empty message is selected at random for each break."; color: #929292; font-size: 13px; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 16px;
+                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
+                    VerticalLayout { padding: 16px; spacing: 12px;
+                        SectionTitle { label: "Short-break messages"; }
+                        TextEdit { height: 360px; text <=> root.short-messages-text; edited(text) => { root.short-messages-edited(text); } }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
+                    VerticalLayout { padding: 16px; spacing: 12px;
+                        SectionTitle { label: "Long-break messages"; }
+                        TextEdit { height: 360px; text <=> root.long-messages-text; edited(text) => { root.long-messages-edited(text); } }
+                    }
+                }
+            }
+            Text { text: "Only non-empty lines are used. Message changes take effect immediately and are not saved after exit."; color: #777777; font-size: 11px; }
+        }
+
+        if root.active-tab == 3: VerticalLayout {
+            spacing: 16px;
+            Text { text: "Session"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
+            Text { text: "These counters describe this run of Restline only. Nothing is written to disk."; color: #929292; font-size: 13px; }
+            Rectangle { height: 8px; background: transparent; }
+            HorizontalLayout { spacing: 14px;
+                Rectangle { horizontal-stretch: 1; height: 135px; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
+                    VerticalLayout { padding: 18px; spacing: 14px; Text { text: root.completed-count; color: #FFFFFF; font-size: 36px; font-weight: 600; } Text { text: "Completed"; color: #969696; font-size: 13px; } }
+                }
+                Rectangle { horizontal-stretch: 1; height: 135px; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
+                    VerticalLayout { padding: 18px; spacing: 14px; Text { text: root.skipped-count; color: #FFFFFF; font-size: 36px; font-weight: 600; } Text { text: "Skipped"; color: #969696; font-size: 13px; } }
+                }
+                Rectangle { horizontal-stretch: 1; height: 135px; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
+                    VerticalLayout { padding: 18px; spacing: 14px; Text { text: root.break-time; color: #FFFFFF; font-size: 36px; font-weight: 600; } Text { text: "Break time"; color: #969696; font-size: 13px; } }
+                }
+            }
+            Text { text: "Session statistics are intentionally temporary. Closing Restline clears them."; color: #777777; font-size: 11px; }
+        }
+
+        if root.active-tab == 4: VerticalLayout {
+            spacing: 14px;
+            Text { text: "Settings"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
+            Text { text: "Session-level options. No preferences or activity data are stored."; color: #929292; font-size: 13px; }
+            Rectangle { height: 8px; background: transparent; }
+            Rectangle { background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
+                VerticalLayout { padding: 16px; spacing: 12px;
+                    SectionTitle { label: "Inactivity detection"; }
+                    CheckBox { text: "Pause the schedule after inactivity"; checked <=> root.idle-detection-enabled; }
+                    HorizontalLayout { spacing: 10px;
+                        FieldLabel { label: "Idle threshold (minutes)"; }
+                        LineEdit { width: 90px; text <=> root.idle-threshold-input; placeholder-text: "5"; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                    }
+                    Text { text: "When enabled, the timer pauses after the threshold and resumes with the same remaining time. Windows input-idle detection is queried once per second."; color: #808080; font-size: 11px; wrap: word-wrap; }
+                }
+            }
+            Rectangle { background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
+                VerticalLayout { padding: 16px; spacing: 9px;
+                    SectionTitle { label: "Data and privacy"; }
+                    Text { text: "No database. No configuration files. No statistics history. No telemetry, accounts, cloud sync, or background network requests. Settings and messages exist in memory only and reset when the application exits."; color: #A0A0A0; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+            HorizontalLayout { alignment: end;
+                FlatButton { label: "Apply settings"; primary: true; clicked => { root.apply-settings(root.short-interval-input, root.short-duration-input, root.long-interval-input, root.long-duration-input, root.short-postpone-input, root.long-postpone-input, root.idle-detection-enabled, root.idle-threshold-input, root.allow-skip-short, root.allow-postpone-short, root.allow-skip-long, root.allow-postpone-long); } }
+            }
+            Text { text: root.settings-status; color: #777777; font-size: 11px; wrap: word-wrap; }
+        }
+
+            }
+        }
+        Rectangle { height: 1px; background: #222222; }
+        HorizontalLayout {
+            height: 28px;
+            Text { text: "RESTLINE  /  WINDOWS 11"; color: #555555; font-size: 10px; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+            Text { text: "LOCAL SESSION ONLY"; color: #555555; font-size: 10px; vertical-alignment: center; }
+        }
+    }
+
+    if root.close-dialog-visible: Rectangle {
+        x: 0px; y: 0px; width: 100%; height: 100%;
+        background: #B8000000;
+        Rectangle {
+            width: 390px; height: 210px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: #111111; border-width: 1px; border-color: #333333; border-radius: 8px;
+            VerticalLayout { padding: 22px; spacing: 14px;
+                Text { text: "Close Restline?"; color: #FFFFFF; font-size: 20px; font-weight: 600; }
+                Text { text: "Keep reminders running in the system tray, or exit the application completely?"; color: #A0A0A0; font-size: 13px; wrap: word-wrap; }
+                Rectangle { vertical-stretch: 1; background: transparent; }
+                HorizontalLayout { alignment: end; spacing: 8px;
+                    FlatButton { label: "Minimize to tray"; clicked => { root.close-dialog-visible = false; root.confirm-minimize(); } }
+                    FlatButton { label: "Exit"; primary: true; clicked => { root.confirm-exit(); } }
+                }
+            }
+        }
+    }
+}
+
+export component BreakWindow inherits Window {
+    title: "Restline break";
+    preferred-width: 1000px;
+    preferred-height: 700px;
+    background: #000000;
+    no-frame: true;
+    always-on-top: true;
+
+    in-out property <string> message: "Look away from the screen.";
+    in-out property <string> countdown: "00:20";
+    in-out property <string> break-kind: "Eye break";
+    in-out property <float> progress: 0.0;
+    in-out property <bool> show-skip: false;
+    in-out property <bool> show-postpone: false;
+    callback skip-requested();
+    callback postpone-requested();
+
+    VerticalLayout {
+        alignment: center;
+        padding: 42px;
+        spacing: 20px;
+        Rectangle { vertical-stretch: 1; background: transparent; }
+        Text { text: root.break-kind; color: #666666; font-size: 12px; letter-spacing: 2px; horizontal-alignment: center; }
+        Text { text: root.message; color: #FFFFFF; font-size: 34px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; width: 80%; }
+        Text { text: root.countdown; color: #B8B8B8; font-size: 22px; font-weight: 300; horizontal-alignment: center; }
+        Rectangle {
+            width: 260px; height: 2px; background: #242424; border-radius: 1px;
+            Rectangle { width: parent.width * root.progress; height: parent.height; background: #BDBDBD; border-radius: 1px; }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            if root.show-postpone: FlatButton { label: "Postpone"; clicked => { root.postpone-requested(); } }
+            if root.show-skip: FlatButton { label: "Skip"; clicked => { root.skip-requested(); } }
+        }
+        Rectangle { vertical-stretch: 1; background: transparent; }
+    }
+}
+
+export component RestlineTray inherits SystemTrayIcon {
+    icon: @image-url("../assets/tray.png");
+    tooltip: "Restline — Eye break reminders";
+    title: "Restline";
+
+    Menu {
+        MenuItem { title: "Open dashboard"; activated => { root.open-dashboard(); } }
+        MenuSeparator { }
+        MenuItem { title: "Start / Stop scheduler"; activated => { root.toggle-scheduler(); } }
+        MenuItem { title: "Pause / Resume"; activated => { root.toggle-pause(); } }
+        MenuItem { title: "Take a break now"; activated => { root.take-break(); } }
+        MenuItem { title: "View next break time"; activated => { root.show-next-break(); } }
+        MenuSeparator { }
+        MenuItem { title: "Quit Restline"; activated => { root.quit(); } }
+    }
+
+    callback open_dashboard();
+    callback toggle_scheduler();
+    callback toggle_pause();
+    callback take_break();
+    callback show_next_break();
+    callback quit();
+}
