@@ -56,17 +56,15 @@ pub struct SessionStats {
 #[derive(Clone, Debug)]
 pub struct ActiveBreak {
     pub kind: BreakKind,
-    pub started_at: Instant,
     pub ends_at: Instant,
     pub duration: Duration,
     pub message: String,
-    pub manually_started: bool,
 }
 
 #[derive(Clone, Debug)]
 pub enum SchedulerEvent {
-    Started(BreakKind),
-    Completed(BreakKind),
+    Started,
+    Completed,
 }
 
 pub struct Scheduler {
@@ -94,10 +92,6 @@ impl Scheduler {
             postponed: None,
             stats: SessionStats::default(),
         }
-    }
-
-    pub fn settings(&self) -> &ScheduleSettings {
-        &self.settings
     }
 
     pub fn update_settings(&mut self, settings: ScheduleSettings, now: Instant) {
@@ -196,8 +190,8 @@ impl Scheduler {
         if !self.running || self.active.is_some() || self.paused {
             return None;
         }
-        self.begin_break(kind, message, now, true);
-        Some(SchedulerEvent::Started(kind))
+        self.begin_break(kind, message, now);
+        Some(SchedulerEvent::Started)
     }
 
     pub fn tick(
@@ -224,7 +218,7 @@ impl Scheduler {
                 if kind == BreakKind::Long {
                     self.next_long = Some(now + self.settings.long_interval);
                 }
-                return Some(SchedulerEvent::Completed(kind));
+                return Some(SchedulerEvent::Completed);
             }
             return None;
         }
@@ -232,8 +226,8 @@ impl Scheduler {
         if let Some((kind, due, message)) = self.postponed.clone() {
             if now >= due {
                 self.postponed = None;
-                self.begin_break(kind, message, now, false);
-                return Some(SchedulerEvent::Started(kind));
+                self.begin_break(kind, message, now);
+                return Some(SchedulerEvent::Started);
             }
             return None;
         }
@@ -249,16 +243,16 @@ impl Scheduler {
                     .next_short
                     .map(|due| due + self.settings.short_interval);
             }
-            self.begin_break(BreakKind::Long, long_message, now, false);
-            return Some(SchedulerEvent::Started(BreakKind::Long));
+            self.begin_break(BreakKind::Long, long_message, now);
+            return Some(SchedulerEvent::Started);
         }
 
         if short_due {
             self.next_short = self
                 .next_short
                 .map(|due| due + self.settings.short_interval);
-            self.begin_break(BreakKind::Short, short_message, now, false);
-            return Some(SchedulerEvent::Started(BreakKind::Short));
+            self.begin_break(BreakKind::Short, short_message, now);
+            return Some(SchedulerEvent::Started);
         }
 
         None
@@ -316,24 +310,16 @@ impl Scheduler {
         }
     }
 
-    fn begin_break(
-        &mut self,
-        kind: BreakKind,
-        message: String,
-        now: Instant,
-        manually_started: bool,
-    ) {
+    fn begin_break(&mut self, kind: BreakKind, message: String, now: Instant) {
         let duration = match kind {
             BreakKind::Short => self.settings.short_duration,
             BreakKind::Long => self.settings.long_duration,
         };
         self.active = Some(ActiveBreak {
             kind,
-            started_at: now,
             ends_at: now + duration,
             duration,
             message,
-            manually_started,
         });
     }
 }
@@ -366,10 +352,11 @@ mod tests {
         scheduler.next_short = Some(now);
         scheduler.next_long = Some(now);
         let event = scheduler.tick(now, "Blink".into(), "Drink".into());
-        assert!(matches!(
-            event,
-            Some(SchedulerEvent::Started(BreakKind::Long))
-        ));
+        assert!(matches!(event, Some(SchedulerEvent::Started)));
+        assert_eq!(
+            scheduler.active_break().map(|active| active.kind),
+            Some(BreakKind::Long)
+        );
     }
 
     #[test]
@@ -403,10 +390,11 @@ mod tests {
         let mut scheduler = Scheduler::new(settings());
         scheduler.start(now);
         let event = scheduler.trigger_now(BreakKind::Short, "Blink".into(), now);
-        assert!(matches!(
-            event,
-            Some(SchedulerEvent::Started(BreakKind::Short))
-        ));
+        assert!(matches!(event, Some(SchedulerEvent::Started)));
+        assert_eq!(
+            scheduler.active_break().map(|active| active.kind),
+            Some(BreakKind::Short)
+        );
         assert_eq!(
             scheduler.active_break().map(|b| b.message.as_str()),
             Some("Blink")
@@ -418,7 +406,7 @@ mod tests {
         );
         assert!(matches!(
             scheduler.tick(now + Duration::from_secs(3), "Blink".into(), "Drink".into()),
-            Some(SchedulerEvent::Completed(BreakKind::Short))
+            Some(SchedulerEvent::Completed)
         ));
     }
 

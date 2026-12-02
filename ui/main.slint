@@ -98,6 +98,7 @@ export component MainWindow inherits Window {
         HorizontalLayout {
             height: 52px;
             alignment: center;
+            cross-axis-alignment: center;
             spacing: 12px;
             Text {
                 text: "RESTLINE";
@@ -113,7 +114,6 @@ export component MainWindow inherits Window {
                 height: 7px;
                 border-radius: 4px;
                 background: root.is-running ? (root.is-paused ? #777777 : #FFFFFF) : #444444;
-                vertical-alignment: center;
             }
             Text {
                 text: root.status-text;
@@ -126,16 +126,42 @@ export component MainWindow inherits Window {
         Rectangle { height: 1px; background: #242424; }
         Rectangle { height: 20px; background: transparent; }
 
-        HorizontalLayout {
-            height: 40px;
-            spacing: 8px;
-            FlatButton { label: "Dashboard"; active: root.active-tab == 0; clicked => { root.active-tab = 0; } }
-            FlatButton { label: "Schedule"; active: root.active-tab == 1; clicked => { root.active-tab = 1; } }
-            FlatButton { label: "Messages"; active: root.active-tab == 2; clicked => { root.active-tab = 2; } }
-            FlatButton { label: "Session"; active: root.active-tab == 3; clicked => { root.active-tab = 3; } }
-            FlatButton { label: "Settings"; active: root.active-tab == 4; clicked => { root.active-tab = 4; } }
-            Rectangle { horizontal-stretch: 1; background: transparent; }
-        }
+        
+HorizontalLayout {
+    height: 52px;
+    alignment: center;
+    cross-axis-alignment: center;
+    spacing: 12px;
+
+    Text {
+        text: "RESTLINE";
+        color: #FFFFFF;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        vertical-alignment: center;
+    }
+
+    Rectangle {
+        horizontal-stretch: 1;
+        background: transparent;
+    }
+
+    Rectangle {
+        width: 7px;
+        height: 7px;
+        border-radius: 4px;
+        background: root.is-running ? (root.is-paused ? #777777 : #FFFFFF) : #444444;
+    }
+
+    Text {
+        text: root.status-text;
+        color: #A0A0A0;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+}
+
         Rectangle { height: 24px; background: transparent; }
 
         ScrollView {

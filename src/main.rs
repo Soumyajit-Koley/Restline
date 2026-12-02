@@ -320,26 +320,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let ui_weak = ui.as_weak();
-        let window = ui.window();
         ui.on_confirm_minimize(move || {
             if let Some(ui) = ui_weak.upgrade() {
                 ui.set_close_dialog_visible(false);
+                ui.window().hide().ok();
             }
-            window.hide().ok();
         });
     }
     ui.on_confirm_exit(|| {
         let _ = slint::quit_event_loop();
     });
 
-    {
-        let ui_weak = ui.as_weak();
-        tray.on_clicked(move || {
-            if let Some(ui) = ui_weak.upgrade() {
-                ui.show().ok();
-            }
-        });
-    }
     {
         let ui_weak = ui.as_weak();
         tray.on_open_dashboard(move || {
@@ -449,7 +440,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tick_break_open = break_window_open.clone();
     let tick_settings = settings.clone();
     let tick_ui = ui.as_weak();
+    #[cfg(windows)]
     let tick_idle_enabled = idle_detection.clone();
+    #[cfg(windows)]
     let tick_idle_threshold = idle_threshold_seconds.clone();
     let tick_last_idle = last_idle_state.clone();
     let timer = Timer::default();
@@ -493,7 +486,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             None => (false, false),
         };
 
-        let break_completed = matches!(&event, Some(SchedulerEvent::Completed(_)));
+        let break_completed = matches!(&event, Some(SchedulerEvent::Completed));
         // Check scheduler state rather than only the tick event: this also opens
         // manually requested breaks started from the dashboard or tray menu.
         if scheduler.active_break().is_some() && !*tick_break_open.borrow() {
