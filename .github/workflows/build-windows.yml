@@ -1,0 +1,46 @@
+
+name: Build Restline for Windows 11 x64
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Windows x64 executable
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust and rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Show Rust version
+        run: rustc --version
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run tests
+        run: cargo test
+
+      - name: Build Windows MSVC release
+        shell: pwsh
+        run: .\scripts\build-windows.ps1
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Restline-Windows-11-x64
+          path: target/x86_64-pc-windows-msvc/release/restline.exe
+          if-no-files-found: error
+          retention-days: 14
