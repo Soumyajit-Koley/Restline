@@ -1,380 +1,1591 @@
-import { CheckBox, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct PromptItem {
+    text: string,
+    enabled: bool,
+}
 
 component FlatButton inherits Rectangle {
     in property <string> label: "";
     in property <bool> active: false;
     in property <bool> primary: false;
+    in property <bool> ghost: false;
     in property <bool> disabled: false;
     callback clicked();
 
-    height: 42px;
+    height: 30px;
     min-width: 88px;
-    background: root.primary ? #FFFFFF : (root.active ? #1B1B1B : #0B0B0B);
+    background: root.primary ? #395135 : (root.ghost ? transparent : (root.active ? #1C291B : (touch.has-hover && !root.disabled ? #212824 : #191E1B)));
     border-width: 1px;
-    border-color: root.primary ? #FFFFFF : (root.active ? #444444 : #282828);
-    border-radius: 5px;
-    opacity: root.disabled ? 0.35 : 1.0;
+    border-color: root.primary ? #6E9B68 : (root.ghost ? #1B211E : (root.active ? #395135 : #242C27));
+    border-radius: 7px;
+    opacity: root.disabled ? 0.4 : 1.0;
 
-    Text {
-        text: root.label;
-        color: root.primary ? #000000 : #F2F2F2;
-        font-size: 13px;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text {
+            text: root.label;
+            color: root.primary ? #F2F5F2 : (root.ghost ? #626D65 : #9BA69E);
+            font-size: 12px;
+            font-weight: root.primary ? 700 : 400;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
     }
-    TouchArea {
+    touch := TouchArea {
         enabled: !root.disabled;
+        mouse-cursor: root.disabled ? default : pointer;
         clicked => { root.clicked(); }
     }
 }
 
-component FieldLabel inherits Text {
+component SidebarTab inherits Rectangle {
     in property <string> label: "";
-    text: root.label;
-    color: #A0A0A0;
-    font-size: 12px;
-    vertical-alignment: center;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 36px;
+    border-radius: 7px;
+    background: root.active ? #1C291B : (touch.has-hover ? #191E1B : transparent);
+    border-width: root.active ? 1px : 0px;
+    border-color: #395135;
+
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 14px;
+        Text {
+            text: root.label;
+            color: root.active ? #F2F5F2 : #9BA69E;
+            font-size: 13.5px;
+            font-weight: root.active ? 700 : 400;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
-component SectionTitle inherits Text {
+component PresetPill inherits Rectangle {
     in property <string> label: "";
-    text: root.label;
-    color: #FFFFFF;
-    font-size: 18px;
-    font-weight: 600;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 32px;
+    background: root.active ? #1C291B : (touch.has-hover ? #191E1B : #121513);
+    border-width: 1px;
+    border-color: root.active ? #6E9B68 : #242C27;
+    border-radius: 7px;
+
+    Text {
+        text: root.label;
+        color: root.active ? #F2F5F2 : #9BA69E;
+        font-size: 12px;
+        font-weight: root.active ? 700 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component StepperControl inherits Rectangle {
+    in property <string> value-text: "";
+    in property <bool> enabled: true;
+    in property <bool> can-decrement: true;
+    in property <bool> can-increment: true;
+    callback decrement();
+    callback increment();
+
+    width: 152px;
+    height: 32px;
+    background: transparent;
+    opacity: root.enabled ? 1.0 : 0.4;
+
+    HorizontalLayout {
+        spacing: 6px;
+
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 7px;
+            background: dec-touch.has-hover && root.enabled && root.can-decrement ? #212824 : #191E1B;
+            border-width: 1px;
+            border-color: #242C27;
+            opacity: root.can-decrement ? 1.0 : 0.45;
+
+            Text {
+                text: "-";
+                color: #9BA69E;
+                font-size: 16px;
+                font-weight: 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            dec-touch := TouchArea {
+                enabled: root.enabled && root.can-decrement;
+                mouse-cursor: self.enabled ? pointer : default;
+                clicked => { root.decrement(); }
+            }
+        }
+
+        Rectangle {
+            width: 76px;
+            height: 32px;
+            border-radius: 7px;
+            background: #0B0D0C;
+            border-width: 1px;
+            border-color: #1B211E;
+
+            Text {
+                text: root.value-text;
+                color: #F2F5F2;
+                font-family: "Cascadia Mono";
+                font-size: 12.5px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 7px;
+            background: inc-touch.has-hover && root.enabled && root.can-increment ? #212824 : #191E1B;
+            border-width: 1px;
+            border-color: #242C27;
+            opacity: root.can-increment ? 1.0 : 0.45;
+
+            Text {
+                text: "+";
+                color: #9BA69E;
+                font-size: 16px;
+                font-weight: 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            inc-touch := TouchArea {
+                enabled: root.enabled && root.can-increment;
+                mouse-cursor: self.enabled ? pointer : default;
+                clicked => { root.increment(); }
+            }
+        }
+    }
+}
+
+component ToggleSwitch inherits Rectangle {
+    in property <bool> checked: false;
+    callback toggled();
+
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: root.checked ? #395135 : #1B211E;
+    border-width: root.checked ? 0px : 1px;
+    border-color: #242C27;
+
+    Rectangle {
+        x: root.checked ? 19px : 3px;
+        y: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: root.checked ? #8BBF84 : #626D65;
+        animate x { duration: 120ms; easing: ease-out; }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+component BehaviorRow inherits Rectangle {
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    in property <bool> checked: false;
+    callback toggled();
+
+    height: 62px;
+    background: #121513;
+    border-width: 1px;
+    border-color: #1B211E;
+    border-radius: 10px;
+
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 4px;
+
+            Text {
+                text: root.title;
+                color: #F2F5F2;
+                font-size: 13.5px;
+                font-weight: 400;
+            }
+
+            Text {
+                text: root.subtitle;
+                color: #626D65;
+                font-size: 11.5px;
+                font-weight: 400;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            ToggleSwitch {
+                checked: root.checked;
+                toggled => { root.toggled(); }
+            }
+        }
+    }
+}
+
+component PromptToggle inherits Rectangle {
+    in property <bool> checked: false;
+    callback toggled();
+
+    width: 34px;
+    height: 18px;
+    border-radius: 9px;
+    background: root.checked ? #395135 : #191E1B;
+    border-width: 1px;
+    border-color: #242C27;
+
+    Rectangle {
+        x: root.checked ? 18px : 3px;
+        y: 3px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: root.checked ? #8BBF84 : #626D65;
+        animate x { duration: 120ms; easing: ease-out; }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+component CadenceStepNode inherits Rectangle {
+    in property <int> state: 2; // 0 = done, 1 = next, 2 = future
+    in property <bool> is-long: false;
+    in property <string> label: "";
+
+    width: 96px;
+    height: 44px;
+    background: transparent;
+
+    if !root.is-long && root.state == 0: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: #6E9B68;
+    }
+
+    if !root.is-long && root.state == 1: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: #0B0D0C;
+        border-width: 3px;
+        border-color: #8BBF84;
+    }
+
+    if !root.is-long && root.state == 2: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: #191E1B;
+        border-width: 2px;
+        border-color: #242C27;
+    }
+
+    if root.is-long: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 0px;
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        background: #191E1B;
+        border-width: 2px;
+        border-color: root.state == 1 ? #8BBF84 : #395135;
+    }
+
+    Text {
+        x: 0px;
+        y: 25px;
+        width: parent.width;
+        text: root.label;
+        color: root.state == 1 ? #F2F5F2 : (root.state == 0 ? #9BA69E : #626D65);
+        font-size: 11px;
+        font-weight: root.state == 1 ? 700 : 400;
+        horizontal-alignment: center;
+    }
 }
 
 export component MainWindow inherits Window {
     title: "Restline";
-    preferred-width: 1080px;
-    preferred-height: 800px;
-    min-width: 850px;
-    min-height: 700px;
-    background: #050505;
+    preferred-width: 800px;
+    preferred-height: 540px;
+    min-width: 800px;
+    min-height: 540px;
+    background: #0B0D0C;
+    no-frame: true;
     icon: @image-url("../assets/tray.png");
 
     in-out property <int> active-tab: 0;
     in-out property <bool> is-running: false;
     in-out property <bool> is-paused: false;
-    in-out property <string> status-text: "Stopped";
+    in-out property <string> status-text: "STOPPED";
+    in-out property <string> overview-subtitle: "20-20-20 cadence stopped · Strict Mode enabled";
+    in-out property <string> hero-eyebrow: "NEXT MICRO BREAK";
     in-out property <string> countdown-text: "--:--";
     in-out property <string> next-break-label: "Start the scheduler to begin";
+    in-out property <float> work-progress: 0.0;
     in-out property <string> completed-count: "0";
+    in-out property <string> adherence-text: "100% adherence";
     in-out property <string> skipped-count: "0";
     in-out property <string> break-time: "0s";
+    in-out property <string> rest-breakdown: "0 micro · 0 long";
+    in-out property <string> active-screen-time: "0m";
+    in-out property <string> idle-status-label: "Idle auto-reset off";
+    in-out property <int> cycle-step: 0;
+    in-out property <string> cadence-summary: "Long break every 4th interval";
+    in-out property <string> long-step-label: "Long (5m)";
 
-    in-out property <string> short-interval-input: "20";
-    in-out property <string> short-duration-input: "20";
-    in-out property <string> long-interval-input: "60";
-    in-out property <string> long-duration-input: "5";
-    in-out property <string> short-postpone-input: "5";
-    in-out property <string> long-postpone-input: "5";
-    in-out property <string> idle-threshold-input: "5";
-    in-out property <bool> idle-detection-enabled: false;
-    in-out property <bool> allow-skip-short: false;
-    in-out property <bool> allow-postpone-short: false;
-    in-out property <bool> allow-skip-long: true;
-    in-out property <bool> allow-postpone-long: true;
-    in-out property <string> settings-status: "Changes apply to this session only.";
-    in-out property <string> short-messages-text: "Look at something in the distance.\nBlink slowly and relax your eyes.\nLet your eyes rest for a moment.";
-    in-out property <string> long-messages-text: "Drink a glass of water.\nStand up and stretch gently.\nRelax your shoulders and neck.\nTake a short walk away from the screen.";
+    in-out property <int> micro-interval-mins: 20;
+    in-out property <int> micro-duration-secs: 20;
+    in-out property <bool> long-breaks-enabled: true;
+    in-out property <int> long-frequency-cycles: 4;
+    in-out property <int> long-duration-mins: 5;
+
+    in-out property <bool> strict-mode-enabled: true;
+    in-out property <bool> prebreak-nudge-enabled: true;
+    in-out property <bool> idle-detection-enabled: true;
+    in-out property <bool> fullscreen-pause-enabled: true;
+    in-out property <bool> windows-startup-enabled: false;
+    in-out property <string> new-prompt-text: "";
+    in-out property <string> prompts-summary: "ACTIVE LIBRARY (4 OF 5 ENABLED)";
+    in-out property <[PromptItem]> prompt-items: [];
     in-out property <bool> close-dialog-visible: false;
 
     callback start-requested();
     callback pause-resume-requested();
+    callback pause-1h-requested();
+    callback delay-5m-requested();
     callback stop-requested();
     callback take-break-requested();
-    callback short-messages-edited(text: string);
-    callback long-messages-edited(text: string);
-    callback apply-settings(short-interval: string, short-duration: string, long-interval: string, long-duration: string, short-postpone: string, long-postpone: string, idle-enabled: bool, idle-minutes: string, allow-skip-short: bool, allow-postpone-short: bool, allow-skip-long: bool, allow-postpone-long: bool);
+    callback preview-overlay-requested();
+    callback minimize-requested();
+    callback maximize-requested();
+    callback drag-window(dx: float, dy: float);
+    callback schedule-changed(micro-interval-mins: int, micro-duration-secs: int, long-enabled: bool, long-frequency: int, long-duration-mins: int);
+    callback add-prompt(text: string);
+    callback toggle-prompt(index: int);
+    callback delete-prompt(index: int);
+    callback strict-mode-toggled(enabled: bool);
+    callback prebreak-nudge-toggled(enabled: bool);
+    callback idle-reset-toggled(enabled: bool);
+    callback fullscreen-pause-toggled(enabled: bool);
+    callback windows-startup-toggled(enabled: bool);
     callback confirm-minimize();
     callback confirm-exit();
 
-    VerticalLayout {
-        padding: 28px;
-        spacing: 0px;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #0B0D0C;
+        border-width: 1px;
+        border-color: #242C27;
 
         HorizontalLayout {
-            height: 52px;
-            alignment: center;
-            cross-axis-alignment: center;
-            spacing: 12px;
-            Text {
-                text: "RESTLINE";
-                color: #FFFFFF;
-                font-size: 17px;
-                font-weight: 700;
-                letter-spacing: 2px;
-                vertical-alignment: center;
-            }
-            Rectangle { horizontal-stretch: 1; background: transparent; }
+            spacing: 0px;
+
+            // Left Sidebar (204px)
             Rectangle {
-                width: 7px;
-                height: 7px;
-                border-radius: 4px;
-                background: root.is-running ? (root.is-paused ? #777777 : #FFFFFF) : #444444;
-            }
-            Text {
-                text: root.status-text;
-                color: #A0A0A0;
-                font-size: 12px;
-                vertical-alignment: center;
-            }
-        }
+                width: 204px;
+                background: #121513;
 
-        Rectangle { height: 1px; background: #242424; }
-        Rectangle { height: 20px; background: transparent; }
+                // Right border divider (#1B211E)
+                Rectangle {
+                    x: parent.width - 1px;
+                    y: 0px;
+                    width: 1px;
+                    height: parent.height;
+                    background: #1B211E;
+                }
 
-        
-HorizontalLayout {
-    height: 52px;
-    alignment: center;
-    cross-axis-alignment: center;
-    spacing: 12px;
+                // Allow dragging window from sidebar top area
+                TouchArea {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: 80px;
+                    moved => {
+                        if (self.pressed) {
+                            root.drag-window((self.mouse-x - self.pressed-x) / 1px, (self.mouse-y - self.pressed-y) / 1px);
+                        }
+                    }
+                }
 
-    Text {
-        text: "RESTLINE";
-        color: #FFFFFF;
-        font-size: 17px;
-        font-weight: 700;
-        letter-spacing: 2px;
-        vertical-alignment: center;
-    }
-
-    Rectangle {
-        horizontal-stretch: 1;
-        background: transparent;
-    }
-
-    Rectangle {
-        width: 7px;
-        height: 7px;
-        border-radius: 4px;
-        background: root.is-running ? (root.is-paused ? #777777 : #FFFFFF) : #444444;
-    }
-
-    Text {
-        text: root.status-text;
-        color: #A0A0A0;
-        font-size: 12px;
-        vertical-alignment: center;
-    }
-}
-
-        Rectangle { height: 24px; background: transparent; }
-
-        ScrollView {
-            vertical-stretch: 1;
-            horizontal-scrollbar-policy: always-off;
-            VerticalLayout {
-                spacing: 0px;
-
-        if root.active-tab == 0: VerticalLayout {
-            spacing: 18px;
-            Text { text: "Dashboard"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
-            Text { text: root.next-break-label; color: #9B9B9B; font-size: 14px; }
-            Rectangle {
-                height: 270px;
-                background: #080808;
-                border-width: 1px;
-                border-color: #242424;
-                border-radius: 8px;
                 VerticalLayout {
-                    padding: 26px;
-                    alignment: center;
-                    spacing: 12px;
-                    Text { text: "NEXT REMINDER"; color: #8F8F8F; font-size: 11px; letter-spacing: 1.6px; }
-                    Text { text: root.countdown-text; color: #FFFFFF; font-size: 76px; font-weight: 300; horizontal-alignment: center; }
-                    Text { text: root.is-paused ? "The scheduler is paused" : (root.is-running ? "Time remaining" : "Scheduler stopped"); color: #8F8F8F; font-size: 13px; }
-                    Rectangle { height: 8px; }
+                    padding-top: 31px;
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    padding-bottom: 24px;
+                    spacing: 0px;
+
+                    // Sidebar_Brand
                     HorizontalLayout {
-                        alignment: center;
+                        padding-left: 18px;
+                        spacing: 7px;
+                        height: 26px;
+
+                        Rectangle {
+                            width: 26px;
+                            height: 26px;
+                            border-radius: 6px;
+                            clip: true;
+                            Image {
+                                width: 26px;
+                                height: 26px;
+                                source: @image-url("../assets/tray.png");
+                            }
+                        }
+
+                        Text {
+                            text: "Restline";
+                            color: #F2F5F2;
+                            font-size: 15px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Rectangle { height: 35px; background: transparent; }
+
+                    VerticalLayout {
+                        spacing: 8px;
+                        SidebarTab { label: "Overview"; active: root.active-tab == 0; clicked => { root.active-tab = 0; } }
+                        SidebarTab { label: "Schedule"; active: root.active-tab == 1; clicked => { root.active-tab = 1; } }
+                        SidebarTab { label: "Messages"; active: root.active-tab == 2; clicked => { root.active-tab = 2; } }
+                        SidebarTab { label: "Behavior"; active: root.active-tab == 3; clicked => { root.active-tab = 3; } }
+                    }
+
+                    Rectangle { vertical-stretch: 1; background: transparent; }
+                }
+            }
+
+            // Right Main Content Area
+            Rectangle {
+                horizontal-stretch: 1;
+                background: transparent;
+
+                // Tab 0: Overview (exact 800x540 Figma layout)
+                if root.active-tab == 0: VerticalLayout {
+                    padding-left: 32px;
+                    padding-right: 32px;
+                    padding-top: 32px;
+                    padding-bottom: 24px;
+                    spacing: 0px;
+
+                    Text {
+                        text: "Overview";
+                        color: #F2F5F2;
+                        font-size: 20px;
+                        font-weight: 700;
+                    }
+
+                    Rectangle { height: 5px; background: transparent; }
+
+                    Text {
+                        text: root.overview-subtitle;
+                        color: #626D65;
+                        font-size: 12.5px;
+                        font-weight: 400;
+                    }
+
+                    Rectangle { height: 21px; background: transparent; }
+
+                    // Hero_Countdown_Card (532x176)
+                    Rectangle {
+                        height: 176px;
+                        background: #121513;
+                        border-width: 1px;
+                        border-color: #242C27;
+                        border-radius: 12px;
+
+                        VerticalLayout {
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            padding-top: 22px;
+                            padding-bottom: 14px;
+                            spacing: 0px;
+
+                            HorizontalLayout {
+                                height: 14px;
+                                Text {
+                                    text: root.hero-eyebrow;
+                                    color: #6E9B68;
+                                    font-size: 11.5px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                Text {
+                                    text: root.status-text;
+                                    color: root.is-running ? (root.is-paused ? #9BA69E : #8BBF84) : #626D65;
+                                    font-size: 11px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            Rectangle { height: 10px; background: transparent; }
+
+                            HorizontalLayout {
+                                height: 62px;
+                                spacing: 18px;
+                                Text {
+                                    text: root.countdown-text;
+                                    color: #F2F5F2;
+                                    font-family: "Cascadia Mono";
+                                    font-size: 52px;
+                                    font-weight: 400;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: root.next-break-label;
+                                    color: #9BA69E;
+                                    font-size: 13px;
+                                    font-weight: 400;
+                                    vertical-alignment: center;
+                                }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                            }
+
+                            Rectangle { height: 10px; background: transparent; }
+
+                            // 3px Progress Bar
+                            Rectangle {
+                                height: 3px;
+                                border-radius: 1.5px;
+                                background: #1B211E;
+
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width * clamp(root.work-progress, 0.0, 1.0);
+                                    height: 3px;
+                                    border-radius: 1.5px;
+                                    background: #6E9B68;
+                                }
+                            }
+
+                            Rectangle { height: 13px; background: transparent; }
+
+                            // Action Row (30px height)
+                            HorizontalLayout {
+                                height: 30px;
+                                spacing: 10px;
+
+                                FlatButton {
+                                    width: 128px;
+                                    label: root.is-running ? (root.is-paused ? "Resume" : "Take Break Now") : "Start Scheduler";
+                                    primary: true;
+                                    clicked => {
+                                        if (!root.is-running) {
+                                            root.start-requested();
+                                        } else if (root.is-paused) {
+                                            root.pause-resume-requested();
+                                        } else {
+                                            root.take-break-requested();
+                                        }
+                                    }
+                                }
+
+                                FlatButton {
+                                    width: 106px;
+                                    label: "+5m Delay";
+                                    disabled: !root.is-running || root.is-paused;
+                                    clicked => { root.delay-5m-requested(); }
+                                }
+
+                                FlatButton {
+                                    width: 96px;
+                                    label: root.is-paused ? "Stop" : "Pause 1h";
+                                    disabled: !root.is-running;
+                                    clicked => {
+                                        if (root.is-paused) {
+                                            root.stop-requested();
+                                        } else {
+                                            root.pause-1h-requested();
+                                        }
+                                    }
+                                }
+
+                                FlatButton {
+                                    horizontal-stretch: 1;
+                                    label: "Preview Overlay";
+                                    ghost: true;
+                                    clicked => { root.preview-overlay-requested(); }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 20px; background: transparent; }
+
+                    // Stats_Row (3 cards, 96px height)
+                    HorizontalLayout {
+                        height: 96px;
+                        spacing: 14px;
+
+                        // Stat_Completed
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 96px;
+                            background: #121513;
+                            border-width: 1px;
+                            border-color: #1B211E;
+                            border-radius: 10px;
+
+                            VerticalLayout {
+                                padding-left: 18px;
+                                padding-right: 14px;
+                                padding-top: 16px;
+                                padding-bottom: 14px;
+                                spacing: 5px;
+
+                                Text {
+                                    text: "Breaks Taken Today";
+                                    color: #626D65;
+                                    font-size: 11.5px;
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text {
+                                        text: root.completed-count;
+                                        color: #F2F5F2;
+                                        font-family: "Cascadia Mono";
+                                        font-size: 30px;
+                                        font-weight: 400;
+                                        vertical-alignment: center;
+                                    }
+                                    Text {
+                                        text: root.adherence-text;
+                                        color: #6E9B68;
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                    }
+                                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                                }
+                            }
+                        }
+
+                        // Stat_RestTime
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 96px;
+                            background: #121513;
+                            border-width: 1px;
+                            border-color: #1B211E;
+                            border-radius: 10px;
+
+                            VerticalLayout {
+                                padding-left: 18px;
+                                padding-right: 14px;
+                                padding-top: 16px;
+                                padding-bottom: 12px;
+                                spacing: 2px;
+
+                                Text {
+                                    text: "Eye Rest Logged";
+                                    color: #626D65;
+                                    font-size: 11.5px;
+                                }
+
+                                Text {
+                                    text: root.break-time;
+                                    color: #F2F5F2;
+                                    font-family: "Cascadia Mono";
+                                    font-size: 30px;
+                                    font-weight: 400;
+                                }
+
+                                Text {
+                                    text: root.rest-breakdown;
+                                    color: #626D65;
+                                    font-size: 11px;
+                                }
+                            }
+                        }
+
+                        // Stat_ScreenTime
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 96px;
+                            background: #121513;
+                            border-width: 1px;
+                            border-color: #1B211E;
+                            border-radius: 10px;
+
+                            VerticalLayout {
+                                padding-left: 18px;
+                                padding-right: 14px;
+                                padding-top: 16px;
+                                padding-bottom: 12px;
+                                spacing: 2px;
+
+                                Text {
+                                    text: "Active Screen Time";
+                                    color: #626D65;
+                                    font-size: 11.5px;
+                                }
+
+                                Text {
+                                    text: root.active-screen-time;
+                                    color: #F2F5F2;
+                                    font-family: "Cascadia Mono";
+                                    font-size: 30px;
+                                    font-weight: 400;
+                                }
+
+                                Text {
+                                    text: root.idle-status-label;
+                                    color: #626D65;
+                                    font-size: 11px;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 18px; background: transparent; }
+
+                    // Cycle_Cadence_Card (532x108)
+                    Rectangle {
+                        height: 108px;
+                        background: #121513;
+                        border-width: 1px;
+                        border-color: #1B211E;
+                        border-radius: 10px;
+
+                        HorizontalLayout {
+                            x: 20px;
+                            y: 15px;
+                            width: parent.width - 40px;
+                            height: 16px;
+
+                            Text {
+                                text: "Current Cycle Cadence";
+                                color: #9BA69E;
+                                font-size: 12.5px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                            Text {
+                                text: root.cadence-summary;
+                                color: #626D65;
+                                font-size: 11.5px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        // Stepper track + 4 nodes (420px span centered inside 532px card)
+                        Rectangle {
+                            x: 56px;
+                            y: 54px;
+                            width: parent.width - 112px;
+                            height: 44px;
+                            background: transparent;
+
+                            // Base horizontal line
+                            if !root.long-breaks-enabled || root.long-frequency-cycles > 1: Rectangle {
+                                x: 0px;
+                                y: 9px;
+                                width: parent.width;
+                                height: 2px;
+                                background: #242C27;
+                            }
+
+                            // Active progress segment
+                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: Rectangle {
+                                x: 0px;
+                                y: 9px;
+                                width: parent.width * clamp(root.cycle-step / 3.0, 0.0, 1.0);
+                                height: 2px;
+                                background: #6E9B68;
+                            }
+
+                            if root.long-breaks-enabled && root.long-frequency-cycles == 2: Rectangle {
+                                x: 0px;
+                                y: 9px;
+                                width: root.cycle-step >= 3 ? parent.width : 0px;
+                                height: 2px;
+                                background: #6E9B68;
+                            }
+
+                            if root.long-breaks-enabled && root.long-frequency-cycles == 3: Rectangle {
+                                x: 0px;
+                                y: 9px;
+                                width: root.cycle-step >= 3 ? parent.width : (root.cycle-step == 1 ? parent.width / 2 : 0px);
+                                height: 2px;
+                                background: #6E9B68;
+                            }
+
+                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: CadenceStepNode {
+                                x: -48px;
+                                y: 0px;
+                                state: root.cycle-step == 0 ? 1 : (root.cycle-step > 0 ? 0 : 2);
+                                label: root.cycle-step == 0 ? "Micro 1 (Next)" : "Micro 1";
+                            }
+
+                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: CadenceStepNode {
+                                x: parent.width / 3 - 48px;
+                                y: 0px;
+                                state: root.cycle-step == 1 ? 1 : (root.cycle-step > 1 ? 0 : 2);
+                                label: root.cycle-step == 1 ? "Micro 2 (Next)" : "Micro 2";
+                            }
+
+                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: CadenceStepNode {
+                                x: (parent.width * 2) / 3 - 48px;
+                                y: 0px;
+                                state: root.cycle-step == 2 ? 1 : (root.cycle-step > 2 ? 0 : 2);
+                                label: root.cycle-step == 2 ? "Micro 3 (Next)" : "Micro 3";
+                            }
+
+                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: CadenceStepNode {
+                                x: parent.width - 48px;
+                                y: 0px;
+                                is-long: true;
+                                state: root.cycle-step == 3 ? 1 : 2;
+                                label: root.long-step-label;
+                            }
+
+                            if root.long-breaks-enabled && root.long-frequency-cycles == 3: CadenceStepNode {
+                                x: -48px;
+                                y: 0px;
+                                state: root.cycle-step == 0 ? 1 : (root.cycle-step > 0 ? 0 : 2);
+                                label: root.cycle-step == 0 ? "Micro 1 (Next)" : "Micro 1";
+                            }
+
+                            if root.long-breaks-enabled && root.long-frequency-cycles == 3: CadenceStepNode {
+                                x: parent.width / 2 - 48px;
+                                y: 0px;
+                                state: root.cycle-step == 1 ? 1 : (root.cycle-step > 1 ? 0 : 2);
+                                label: root.cycle-step == 1 ? "Micro 2 (Next)" : "Micro 2";
+                            }
+
+                            if root.long-breaks-enabled && root.long-frequency-cycles == 3: CadenceStepNode {
+                                x: parent.width - 48px;
+                                y: 0px;
+                                is-long: true;
+                                state: root.cycle-step >= 3 ? 1 : 2;
+                                label: root.long-step-label;
+                            }
+
+                            if root.long-breaks-enabled && root.long-frequency-cycles == 2: CadenceStepNode {
+                                x: -48px;
+                                y: 0px;
+                                state: root.cycle-step >= 3 ? 0 : 1;
+                                label: root.cycle-step >= 3 ? "Micro 1" : "Micro 1 (Next)";
+                            }
+
+                            if root.long-breaks-enabled && root.long-frequency-cycles == 2: CadenceStepNode {
+                                x: parent.width - 48px;
+                                y: 0px;
+                                is-long: true;
+                                state: root.cycle-step >= 3 ? 1 : 2;
+                                label: root.long-step-label;
+                            }
+
+                            if root.long-breaks-enabled && root.long-frequency-cycles == 1: CadenceStepNode {
+                                x: (parent.width - 96px) / 2;
+                                y: 0px;
+                                is-long: true;
+                                state: 1;
+                                label: root.long-step-label;
+                            }
+                        }
+                    }
+                }
+
+                // Tab 1: Schedule (exact 800x540 Figma layout)
+                if root.active-tab == 1: VerticalLayout {
+                    padding-left: 32px;
+                    padding-right: 32px;
+                    padding-top: 32px;
+                    padding-bottom: 24px;
+                    spacing: 0px;
+
+                    Text {
+                        text: "Schedule";
+                        color: #F2F5F2;
+                        font-size: 20px;
+                        font-weight: 700;
+                    }
+
+                    Rectangle { height: 5px; background: transparent; }
+
+                    Text {
+                        text: "Configure micro-break and long-break intervals";
+                        color: #626D65;
+                        font-size: 12.5px;
+                        font-weight: 400;
+                    }
+
+                    Rectangle { height: 18px; background: transparent; }
+
+                    // Schedule_Presets (height 32px)
+                    HorizontalLayout {
+                        height: 32px;
                         spacing: 10px;
-                        FlatButton { label: root.is-running ? (root.is-paused ? "Resume" : "Pause") : "Start"; primary: true; clicked => { if (root.is-running) { root.pause-resume-requested(); } else { root.start-requested(); } } }
-                        FlatButton { label: "Stop"; disabled: !root.is-running; clicked => { root.stop-requested(); } }
-                        FlatButton { label: "Take break now"; disabled: !root.is-running || root.is-paused; clicked => { root.take-break-requested(); } }
-                    }
-                }
-            }
-            SectionTitle { label: "This session"; }
-            HorizontalLayout {
-                spacing: 12px;
-                Rectangle {
-                    horizontal-stretch: 1;
-                    height: 112px;
-                    background: #0D0D0D;
-                    border-width: 1px; border-color: #242424; border-radius: 6px;
-                    VerticalLayout { padding: 16px; spacing: 9px;
-                        Text { text: root.completed-count; color: #FFFFFF; font-size: 28px; font-weight: 600; }
-                        Text { text: "Completed breaks"; color: #909090; font-size: 12px; }
-                    }
-                }
-                Rectangle {
-                    horizontal-stretch: 1;
-                    height: 112px;
-                    background: #0D0D0D;
-                    border-width: 1px; border-color: #242424; border-radius: 6px;
-                    VerticalLayout { padding: 16px; spacing: 9px;
-                        Text { text: root.skipped-count; color: #FFFFFF; font-size: 28px; font-weight: 600; }
-                        Text { text: "Skipped breaks"; color: #909090; font-size: 12px; }
-                    }
-                }
-                Rectangle {
-                    horizontal-stretch: 1;
-                    height: 112px;
-                    background: #0D0D0D;
-                    border-width: 1px; border-color: #242424; border-radius: 6px;
-                    VerticalLayout { padding: 16px; spacing: 9px;
-                        Text { text: root.break-time; color: #FFFFFF; font-size: 28px; font-weight: 600; }
-                        Text { text: "Time spent on breaks"; color: #909090; font-size: 12px; }
-                    }
-                }
-            }
-            Text { text: "Session values are held in memory and are cleared when Restline exits."; color: #666666; font-size: 11px; }
-        }
 
-        if root.active-tab == 1: VerticalLayout {
-            spacing: 16px;
-            Text { text: "Schedule"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
-            Text { text: "Every 20 minutes, look at an object at least 20 feet away for 20 seconds. Change the timings for this session below."; color: #929292; font-size: 13px; }
-            Rectangle { height: 8px; background: transparent; }
-            SectionTitle { label: "Short eye break"; }
-            HorizontalLayout {
-                spacing: 12px;
-                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px; height: 94px;
-                    VerticalLayout { padding: 14px; spacing: 8px; FieldLabel { label: "Work interval (minutes)"; } LineEdit { text <=> root.short-interval-input; placeholder-text: "20"; } }
-                }
-                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px; height: 94px;
-                    VerticalLayout { padding: 14px; spacing: 8px; FieldLabel { label: "Break duration (seconds)"; } LineEdit { text <=> root.short-duration-input; placeholder-text: "20"; } }
-                }
-            }
-            SectionTitle { label: "Long break"; }
-            HorizontalLayout {
-                spacing: 12px;
-                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px; height: 94px;
-                    VerticalLayout { padding: 14px; spacing: 8px; FieldLabel { label: "Interval (minutes)"; } LineEdit { text <=> root.long-interval-input; placeholder-text: "60"; } }
-                }
-                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px; height: 94px;
-                    VerticalLayout { padding: 14px; spacing: 8px; FieldLabel { label: "Duration (minutes)"; } LineEdit { text <=> root.long-duration-input; placeholder-text: "5"; } }
-                }
-            }
-            SectionTitle { label: "Short-break controls"; }
-            HorizontalLayout { spacing: 18px;
-                CheckBox { text: "Allow Skip"; checked <=> root.allow-skip-short; }
-                CheckBox { text: "Allow Postpone"; checked <=> root.allow-postpone-short; }
-                Rectangle { horizontal-stretch: 1; background: transparent; }
-                FieldLabel { label: "Postpone (minutes)"; }
-                LineEdit { width: 80px; text <=> root.short-postpone-input; placeholder-text: "5"; }
-            }
-            SectionTitle { label: "Long-break controls"; }
-            HorizontalLayout { spacing: 18px;
-                CheckBox { text: "Allow Skip"; checked <=> root.allow-skip-long; }
-                CheckBox { text: "Allow Postpone"; checked <=> root.allow-postpone-long; }
-                Rectangle { horizontal-stretch: 1; background: transparent; }
-                FieldLabel { label: "Postpone (minutes)"; }
-                LineEdit { width: 80px; text <=> root.long-postpone-input; placeholder-text: "5"; }
-            }
-            HorizontalLayout { alignment: end;
-                FlatButton { label: "Apply schedule"; primary: true; clicked => { root.apply-settings(root.short-interval-input, root.short-duration-input, root.long-interval-input, root.long-duration-input, root.short-postpone-input, root.long-postpone-input, root.idle-detection-enabled, root.idle-threshold-input, root.allow-skip-short, root.allow-postpone-short, root.allow-skip-long, root.allow-postpone-long); } }
-            }
-            Text { text: root.settings-status; color: #777777; font-size: 11px; wrap: word-wrap; }
-        }
+                        PresetPill {
+                            width: 126px;
+                            label: "20-20-20 Classic";
+                            active: root.micro-interval-mins == 20 && root.micro-duration-secs == 20 && root.long-breaks-enabled && root.long-frequency-cycles == 4 && root.long-duration-mins == 5;
+                            clicked => {
+                                root.micro-interval-mins = 20;
+                                root.micro-duration-secs = 20;
+                                root.long-breaks-enabled = true;
+                                root.long-frequency-cycles = 4;
+                                root.long-duration-mins = 5;
+                                root.schedule-changed(20, 20, true, 4, 5);
+                            }
+                        }
 
-        if root.active-tab == 2: VerticalLayout {
-            spacing: 14px;
-            Text { text: "Messages"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
-            Text { text: "Edit one message per line. Add a line to create a message; remove a line to delete it. A non-empty message is selected at random for each break."; color: #929292; font-size: 13px; wrap: word-wrap; }
-            HorizontalLayout {
-                spacing: 16px;
-                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
-                    VerticalLayout { padding: 16px; spacing: 12px;
-                        SectionTitle { label: "Short-break messages"; }
-                        TextEdit { height: 360px; text <=> root.short-messages-text; edited(text) => { root.short-messages-edited(text); } }
-                    }
-                }
-                Rectangle { horizontal-stretch: 1; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
-                    VerticalLayout { padding: 16px; spacing: 12px;
-                        SectionTitle { label: "Long-break messages"; }
-                        TextEdit { height: 360px; text <=> root.long-messages-text; edited(text) => { root.long-messages-edited(text); } }
-                    }
-                }
-            }
-            Text { text: "Only non-empty lines are used. Message changes take effect immediately and are not saved after exit."; color: #777777; font-size: 11px; }
-        }
+                        PresetPill {
+                            width: 116px;
+                            label: "Deep Work 45/5";
+                            active: root.micro-interval-mins == 45 && root.micro-duration-secs == 30 && root.long-breaks-enabled && root.long-frequency-cycles == 2 && root.long-duration-mins == 5;
+                            clicked => {
+                                root.micro-interval-mins = 45;
+                                root.micro-duration-secs = 30;
+                                root.long-breaks-enabled = true;
+                                root.long-frequency-cycles = 2;
+                                root.long-duration-mins = 5;
+                                root.schedule-changed(45, 30, true, 2, 5);
+                            }
+                        }
 
-        if root.active-tab == 3: VerticalLayout {
-            spacing: 16px;
-            Text { text: "Session"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
-            Text { text: "These counters describe this run of Restline only. Nothing is written to disk."; color: #929292; font-size: 13px; }
-            Rectangle { height: 8px; background: transparent; }
-            HorizontalLayout { spacing: 14px;
-                Rectangle { horizontal-stretch: 1; height: 135px; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
-                    VerticalLayout { padding: 18px; spacing: 14px; Text { text: root.completed-count; color: #FFFFFF; font-size: 36px; font-weight: 600; } Text { text: "Completed"; color: #969696; font-size: 13px; } }
-                }
-                Rectangle { horizontal-stretch: 1; height: 135px; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
-                    VerticalLayout { padding: 18px; spacing: 14px; Text { text: root.skipped-count; color: #FFFFFF; font-size: 36px; font-weight: 600; } Text { text: "Skipped"; color: #969696; font-size: 13px; } }
-                }
-                Rectangle { horizontal-stretch: 1; height: 135px; background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
-                    VerticalLayout { padding: 18px; spacing: 14px; Text { text: root.break-time; color: #FFFFFF; font-size: 36px; font-weight: 600; } Text { text: "Break time"; color: #969696; font-size: 13px; } }
-                }
-            }
-            Text { text: "Session statistics are intentionally temporary. Closing Restline clears them."; color: #777777; font-size: 11px; }
-        }
+                        PresetPill {
+                            width: 110px;
+                            label: "Pomodoro 25/5";
+                            active: root.micro-interval-mins == 25 && root.micro-duration-secs == 20 && root.long-breaks-enabled && root.long-frequency-cycles == 4 && root.long-duration-mins == 5;
+                            clicked => {
+                                root.micro-interval-mins = 25;
+                                root.micro-duration-secs = 20;
+                                root.long-breaks-enabled = true;
+                                root.long-frequency-cycles = 4;
+                                root.long-duration-mins = 5;
+                                root.schedule-changed(25, 20, true, 4, 5);
+                            }
+                        }
 
-        if root.active-tab == 4: VerticalLayout {
-            spacing: 14px;
-            Text { text: "Settings"; color: #FFFFFF; font-size: 26px; font-weight: 600; }
-            Text { text: "Session-level options. No preferences or activity data are stored."; color: #929292; font-size: 13px; }
-            Rectangle { height: 8px; background: transparent; }
-            Rectangle { background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
-                VerticalLayout { padding: 16px; spacing: 12px;
-                    SectionTitle { label: "Inactivity detection"; }
-                    CheckBox { text: "Pause the schedule after inactivity"; checked <=> root.idle-detection-enabled; }
-                    HorizontalLayout { spacing: 10px;
-                        FieldLabel { label: "Idle threshold (minutes)"; }
-                        LineEdit { width: 90px; text <=> root.idle-threshold-input; placeholder-text: "5"; }
                         Rectangle { horizontal-stretch: 1; background: transparent; }
                     }
-                    Text { text: "When enabled, the timer pauses after the threshold and resumes with the same remaining time. Windows input-idle detection is queried once per second."; color: #808080; font-size: 11px; wrap: word-wrap; }
-                }
-            }
-            Rectangle { background: #0D0D0D; border-width: 1px; border-color: #242424; border-radius: 6px;
-                VerticalLayout { padding: 16px; spacing: 9px;
-                    SectionTitle { label: "Data and privacy"; }
-                    Text { text: "No database. No configuration files. No statistics history. No telemetry, accounts, cloud sync, or background network requests. Settings and messages exist in memory only and reset when the application exits."; color: #A0A0A0; font-size: 12px; wrap: word-wrap; }
-                }
-            }
-            HorizontalLayout { alignment: end;
-                FlatButton { label: "Apply settings"; primary: true; clicked => { root.apply-settings(root.short-interval-input, root.short-duration-input, root.long-interval-input, root.long-duration-input, root.short-postpone-input, root.long-postpone-input, root.idle-detection-enabled, root.idle-threshold-input, root.allow-skip-short, root.allow-postpone-short, root.allow-skip-long, root.allow-postpone-long); } }
-            }
-            Text { text: root.settings-status; color: #777777; font-size: 11px; wrap: word-wrap; }
-        }
 
+                    Rectangle { height: 18px; background: transparent; }
+
+                    // Card_MicroBreak (532x162)
+                    Rectangle {
+                        height: 162px;
+                        background: #121513;
+                        border-width: 1px;
+                        border-color: #242C27;
+                        border-radius: 12px;
+
+                        VerticalLayout {
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            padding-top: 17px;
+                            padding-bottom: 14px;
+                            spacing: 0px;
+
+                            Text {
+                                text: "MICRO BREAKS";
+                                color: #6E9B68;
+                                font-size: 11px;
+                                font-weight: 700;
+                            }
+
+                            Rectangle { height: 10px; background: transparent; }
+                            Rectangle { height: 1px; background: #1B211E; }
+                            Rectangle { height: 14px; background: transparent; }
+
+                            HorizontalLayout {
+                                height: 34px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text { text: "Interval"; color: #F2F5F2; font-size: 13.5px; }
+                                    Text { text: "Time spent working between short eye breaks"; color: #626D65; font-size: 11.5px; }
+                                }
+                                StepperControl {
+                                    value-text: root.micro-interval-mins + " min";
+                                    can-decrement: root.micro-interval-mins > 1;
+                                    can-increment: root.micro-interval-mins < 180;
+                                    decrement => {
+                                        root.micro-interval-mins = root.micro-interval-mins <= 5 ? max(1, root.micro-interval-mins - 1) : max(5, root.micro-interval-mins - 5);
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                    increment => {
+                                        root.micro-interval-mins = root.micro-interval-mins < 5 ? root.micro-interval-mins + 1 : min(180, root.micro-interval-mins + 5);
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                }
+                            }
+
+                            Rectangle { height: 14px; background: transparent; }
+                            Rectangle { height: 1px; background: #1B211E; }
+                            Rectangle { height: 12px; background: transparent; }
+
+                            HorizontalLayout {
+                                height: 34px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text { text: "Duration"; color: #F2F5F2; font-size: 13.5px; }
+                                    Text { text: "How long the full-screen overlay remains active"; color: #626D65; font-size: 11.5px; }
+                                }
+                                StepperControl {
+                                    value-text: root.micro-duration-secs + " sec";
+                                    can-decrement: root.micro-duration-secs > 5;
+                                    can-increment: root.micro-duration-secs < 300;
+                                    decrement => {
+                                        root.micro-duration-secs = max(5, root.micro-duration-secs - 5);
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                    increment => {
+                                        root.micro-duration-secs = min(300, root.micro-duration-secs + 5);
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 18px; background: transparent; }
+
+                    // Card_LongBreak (532x186)
+                    Rectangle {
+                        height: 186px;
+                        background: #121513;
+                        border-width: 1px;
+                        border-color: #242C27;
+                        border-radius: 12px;
+
+                        VerticalLayout {
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            padding-top: 14px;
+                            padding-bottom: 16px;
+                            spacing: 0px;
+
+                            HorizontalLayout {
+                                height: 20px;
+                                Text {
+                                    text: "LONG BREAKS";
+                                    color: #6E9B68;
+                                    font-size: 11px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
+                                ToggleSwitch {
+                                    checked: root.long-breaks-enabled;
+                                    toggled => {
+                                        root.long-breaks-enabled = !root.long-breaks-enabled;
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                }
+                            }
+
+                            Rectangle { height: 8px; background: transparent; }
+                            Rectangle { height: 1px; background: #1B211E; }
+                            Rectangle { height: 14px; background: transparent; }
+
+                            HorizontalLayout {
+                                height: 34px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    opacity: root.long-breaks-enabled ? 1.0 : 0.45;
+                                    Text { text: "Frequency"; color: #F2F5F2; font-size: 13.5px; }
+                                    Text { text: "Trigger a long break after every N micro breaks"; color: #626D65; font-size: 11.5px; }
+                                }
+                                StepperControl {
+                                    enabled: root.long-breaks-enabled;
+                                    value-text: root.long-frequency-cycles == 1 ? "1 cycle" : root.long-frequency-cycles + " cycles";
+                                    can-decrement: root.long-frequency-cycles > 1;
+                                    can-increment: root.long-frequency-cycles < 12;
+                                    decrement => {
+                                        root.long-frequency-cycles = max(1, root.long-frequency-cycles - 1);
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                    increment => {
+                                        root.long-frequency-cycles = min(12, root.long-frequency-cycles + 1);
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                }
+                            }
+
+                            Rectangle { height: 16px; background: transparent; }
+                            Rectangle { height: 1px; background: #1B211E; }
+                            Rectangle { height: 14px; background: transparent; }
+
+                            HorizontalLayout {
+                                height: 34px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    opacity: root.long-breaks-enabled ? 1.0 : 0.45;
+                                    Text { text: "Long Duration"; color: #F2F5F2; font-size: 13.5px; }
+                                    Text { text: "Step away, hydrate, and stretch your legs"; color: #626D65; font-size: 11.5px; }
+                                }
+                                StepperControl {
+                                    enabled: root.long-breaks-enabled;
+                                    value-text: root.long-duration-mins + " min";
+                                    can-decrement: root.long-duration-mins > 1;
+                                    can-increment: root.long-duration-mins < 60;
+                                    decrement => {
+                                        root.long-duration-mins = max(1, root.long-duration-mins - 1);
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                    increment => {
+                                        root.long-duration-mins = min(60, root.long-duration-mins + 1);
+                                        root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Tab 2: Messages (exact 800x540 Figma layout)
+                if root.active-tab == 2: VerticalLayout {
+                    padding-left: 32px;
+                    padding-right: 32px;
+                    padding-top: 32px;
+                    padding-bottom: 24px;
+                    spacing: 0px;
+
+                    Text {
+                        text: "Messages";
+                        color: #F2F5F2;
+                        font-size: 20px;
+                        font-weight: 700;
+                    }
+
+                    Rectangle { height: 5px; background: transparent; }
+
+                    Text {
+                        text: "Prompts rotated on the full-screen break overlay";
+                        color: #626D65;
+                        font-size: 12.5px;
+                        font-weight: 400;
+                    }
+
+                    Rectangle { height: 21px; background: transparent; }
+
+                    // Add_Prompt_Bar (424x42 input + 98x42 button)
+                    HorizontalLayout {
+                        height: 42px;
+                        spacing: 10px;
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 42px;
+                            background: #121513;
+                            border-width: 1px;
+                            border-color: prompt-input.has-focus ? #395135 : #242C27;
+                            border-radius: 7px;
+                            clip: true;
+
+                            TouchArea {
+                                mouse-cursor: text;
+                                clicked => { prompt-input.focus(); }
+                            }
+
+                            Rectangle {
+                                x: 16px;
+                                y: 0px;
+                                width: parent.width - 32px;
+                                height: parent.height;
+                                clip: true;
+                                background: transparent;
+
+                                if root.new-prompt-text == "": Text {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: "Write a custom break reminder...";
+                                    color: #626D65;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                }
+
+                                prompt-input := TextInput {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text <=> root.new-prompt-text;
+                                    color: #F2F5F2;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    single-line: true;
+                                    accepted => {
+                                        root.add-prompt(root.new-prompt-text);
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 98px;
+                            height: 42px;
+                            border-radius: 7px;
+                            background: add-prompt-touch.has-hover ? #456240 : #395135;
+                            border-width: 1px;
+                            border-color: #6E9B68;
+
+                            Text {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Add Prompt";
+                                color: #F2F5F2;
+                                font-size: 13px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            add-prompt-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.add-prompt(root.new-prompt-text);
+                                    prompt-input.focus();
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 12px; background: transparent; }
+
+                    Text {
+                        text: root.prompts-summary;
+                        color: #626D65;
+                        font-size: 11.5px;
+                        font-weight: 700;
+                    }
+
+                    Rectangle { height: 10px; background: transparent; }
+
+                    // Scrollable prompt library rows (48px each, 10px gap)
+                    prompts-scroll := ScrollView {
+                        vertical-stretch: 1;
+                        horizontal-scrollbar-policy: always-off;
+
+                        VerticalLayout {
+                            width: prompts-scroll.visible-width;
+                            alignment: start;
+                            spacing: 10px;
+
+                            if root.prompt-items.length == 0: Rectangle {
+                                height: 72px;
+                                background: #121513;
+                                border-width: 1px;
+                                border-color: #1B211E;
+                                border-radius: 10px;
+
+                                Text {
+                                    text: "No break reminders in your library. Add one above.";
+                                    color: #626D65;
+                                    font-size: 12.5px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            for item[idx] in root.prompt-items: Rectangle {
+                                height: 48px;
+                                background: #121513;
+                                border-width: 1px;
+                                border-color: #1B211E;
+                                border-radius: 10px;
+
+                                HorizontalLayout {
+                                    padding-left: 18px;
+                                    padding-right: 14px;
+                                    spacing: 12px;
+
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        text: item.text;
+                                        color: item.enabled ? #F2F5F2 : #626D65;
+                                        font-size: 13px;
+                                        font-weight: 400;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        PromptToggle {
+                                            checked: item.enabled;
+                                            toggled => {
+                                                root.toggle-prompt(idx);
+                                            }
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 28px;
+                                            height: 28px;
+                                            border-radius: 6px;
+                                            background: delete-prompt-touch.has-hover ? #252E28 : transparent;
+
+                                            Path {
+                                                x: 9px;
+                                                y: 9px;
+                                                width: 10px;
+                                                height: 10px;
+                                                viewbox-width: 10;
+                                                viewbox-height: 10;
+                                                stroke: delete-prompt-touch.has-hover ? #F2F5F2 : #626D65;
+                                                stroke-width: 1.5px;
+                                                MoveTo { x: 1; y: 1; }
+                                                LineTo { x: 9; y: 9; }
+                                                MoveTo { x: 9; y: 1; }
+                                                LineTo { x: 1; y: 9; }
+                                            }
+
+                                            delete-prompt-touch := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => {
+                                                    root.delete-prompt(idx);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Tab 3: Behavior (exact 800x540 Figma layout)
+                if root.active-tab == 3: VerticalLayout {
+                    padding-left: 32px;
+                    padding-right: 32px;
+                    padding-top: 32px;
+                    padding-bottom: 24px;
+                    spacing: 0px;
+
+                    Text {
+                        text: "Behavior";
+                        color: #F2F5F2;
+                        font-size: 20px;
+                        font-weight: 700;
+                    }
+
+                    Rectangle { height: 5px; background: transparent; }
+
+                    Text {
+                        text: "Windows integration, strictness, and smart detection";
+                        color: #626D65;
+                        font-size: 12.5px;
+                        font-weight: 400;
+                    }
+
+                    Rectangle { height: 27px; background: transparent; }
+
+                    VerticalLayout {
+                        spacing: 12px;
+
+                        BehaviorRow {
+                            title: "Strict Mode (Hold 2s to Skip)";
+                            subtitle: "Prevents accidental instant skips during an active break";
+                            checked: root.strict-mode-enabled;
+                            toggled => {
+                                root.strict-mode-enabled = !root.strict-mode-enabled;
+                                root.strict-mode-toggled(root.strict-mode-enabled);
+                            }
+                        }
+
+                        BehaviorRow {
+                            title: "Pre-Break Nudge Toast";
+                            subtitle: "Show a 15-second corner warning before locking the screen";
+                            checked: root.prebreak-nudge-enabled;
+                            toggled => {
+                                root.prebreak-nudge-enabled = !root.prebreak-nudge-enabled;
+                                root.prebreak-nudge-toggled(root.prebreak-nudge-enabled);
+                            }
+                        }
+
+                        BehaviorRow {
+                            title: "Smart Idle Reset";
+                            subtitle: "Reset the timer automatically after 3 minutes of inactivity";
+                            checked: root.idle-detection-enabled;
+                            toggled => {
+                                root.idle-detection-enabled = !root.idle-detection-enabled;
+                                root.idle-reset-toggled(root.idle-detection-enabled);
+                            }
+                        }
+
+                        BehaviorRow {
+                            title: "Pause in Full-Screen Apps";
+                            subtitle: "Auto-pause during presentations, meetings, or fullscreen games";
+                            checked: root.fullscreen-pause-enabled;
+                            toggled => {
+                                root.fullscreen-pause-enabled = !root.fullscreen-pause-enabled;
+                                root.fullscreen-pause-toggled(root.fullscreen-pause-enabled);
+                            }
+                        }
+
+                        BehaviorRow {
+                            title: "Launch on Windows Startup";
+                            subtitle: "Start minimized to the system tray on sign-in";
+                            checked: root.windows-startup-enabled;
+                            toggled => {
+                                root.windows-startup-enabled = !root.windows-startup-enabled;
+                                root.windows-startup-toggled(root.windows-startup-enabled);
+                            }
+                        }
+                    }
+                }
+
+                // Frameless top drag strip
+                TouchArea {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: 36px;
+                    moved => {
+                        if (self.pressed) {
+                            root.drag-window((self.mouse-x - self.pressed-x) / 1px, (self.mouse-y - self.pressed-y) / 1px);
+                        }
+                    }
+                }
+
+                // Custom Window Controls (top-right, rendered above drag strip)
+                HorizontalLayout {
+                    x: parent.width - self.width - 12px;
+                    y: 12px;
+                    height: 24px;
+                    spacing: 4px;
+
+                    // Minimize
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 5px;
+                        background: min-touch.has-hover ? #191E1B : transparent;
+                        Rectangle {
+                            x: 7px;
+                            y: 11px;
+                            width: 10px;
+                            height: 1.5px;
+                            background: min-touch.has-hover ? #F2F5F2 : #626D65;
+                        }
+                        min-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.minimize-requested(); }
+                        }
+                    }
+
+                    // Maximize
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 5px;
+                        background: max-touch.has-hover ? #191E1B : transparent;
+                        Rectangle {
+                            x: 7px;
+                            y: 7px;
+                            width: 10px;
+                            height: 10px;
+                            background: transparent;
+                            border-width: 1.3px;
+                            border-color: max-touch.has-hover ? #F2F5F2 : #626D65;
+                        }
+                        max-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.maximize-requested(); }
+                        }
+                    }
+
+                    // Close
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 5px;
+                        background: close-touch.has-hover ? #191E1B : transparent;
+                        Path {
+                            x: 7px;
+                            y: 7px;
+                            width: 10px;
+                            height: 10px;
+                            viewbox-width: 10;
+                            viewbox-height: 10;
+                            stroke: close-touch.has-hover ? #F2F5F2 : #626D65;
+                            stroke-width: 1.4px;
+                            MoveTo { x: 1; y: 1; }
+                            LineTo { x: 9; y: 9; }
+                            MoveTo { x: 9; y: 1; }
+                            LineTo { x: 1; y: 9; }
+                        }
+                        close-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.close-dialog-visible = true; }
+                        }
+                    }
+                }
             }
-        }
-        Rectangle { height: 1px; background: #222222; }
-        HorizontalLayout {
-            height: 28px;
-            Text { text: "RESTLINE  /  WINDOWS 11"; color: #555555; font-size: 10px; vertical-alignment: center; }
-            Rectangle { horizontal-stretch: 1; background: transparent; }
-            Text { text: "LOCAL SESSION ONLY"; color: #555555; font-size: 10px; vertical-alignment: center; }
         }
     }
 
     if root.close-dialog-visible: Rectangle {
         x: 0px; y: 0px; width: 100%; height: 100%;
-        background: #B8000000;
+        background: #000000B8;
         Rectangle {
-            width: 390px; height: 210px;
+            width: 380px; height: 196px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            background: #111111; border-width: 1px; border-color: #333333; border-radius: 8px;
+            background: #121513; border-width: 1px; border-color: #242C27; border-radius: 12px;
             VerticalLayout { padding: 22px; spacing: 14px;
-                Text { text: "Close Restline?"; color: #FFFFFF; font-size: 20px; font-weight: 600; }
-                Text { text: "Keep reminders running in the system tray, or exit the application completely?"; color: #A0A0A0; font-size: 13px; wrap: word-wrap; }
+                Text { text: "Close Restline?"; color: #F2F5F2; font-size: 18px; font-weight: 700; }
+                Text { text: "Keep reminders running in the system tray, or exit the application completely?"; color: #9BA69E; font-size: 12.5px; wrap: word-wrap; }
                 Rectangle { vertical-stretch: 1; background: transparent; }
-                HorizontalLayout { alignment: end; spacing: 8px;
+                HorizontalLayout { alignment: end; spacing: 10px;
                     FlatButton { label: "Minimize to tray"; clicked => { root.close-dialog-visible = false; root.confirm-minimize(); } }
                     FlatButton { label: "Exit"; primary: true; clicked => { root.confirm-exit(); } }
                 }
@@ -390,35 +1601,875 @@ export component BreakWindow inherits Window {
     background: #000000;
     no-frame: true;
     always-on-top: true;
+    forward-focus: key-handler;
 
-    in-out property <string> message: "Look away from the screen.";
+    in-out property <string> message: "Look at something 20 feet away and blink slowly.";
     in-out property <string> countdown: "00:20";
-    in-out property <string> break-kind: "Eye break";
+    in-out property <string> break-kind: "REST YOUR EYES";
     in-out property <float> progress: 0.0;
-    in-out property <bool> show-skip: false;
+    in-out property <string> footer-status: "Strict Mode Active";
+    in-out property <bool> strict-mode: true;
+    in-out property <bool> show-skip: true;
     in-out property <bool> show-postpone: false;
+    in-out property <float> hold-progress: 0.0;
+    in-out property <bool> esc-held: false;
     callback skip-requested();
     callback postpone-requested();
 
-    VerticalLayout {
-        alignment: center;
-        padding: 42px;
-        spacing: 20px;
-        Rectangle { vertical-stretch: 1; background: transparent; }
-        Text { text: root.break-kind; color: #666666; font-size: 12px; letter-spacing: 2px; horizontal-alignment: center; }
-        Text { text: root.message; color: #FFFFFF; font-size: 34px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; width: 80%; }
-        Text { text: root.countdown; color: #B8B8B8; font-size: 22px; font-weight: 300; horizontal-alignment: center; }
+    key-handler := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (root.show-skip && event.text == Key.Escape) {
+                if (root.strict-mode) {
+                    root.esc-held = true;
+                } else {
+                    root.skip-requested();
+                }
+                accept
+            } else {
+                reject
+            }
+        }
+
+        key-released(event) => {
+            if (event.text == Key.Escape) {
+                root.esc-held = false;
+                root.hold-progress = 0.0;
+                accept
+            } else {
+                reject
+            }
+        }
+
+        // Subtle radial sage glow over true OLED black (#000000)
         Rectangle {
-            width: 260px; height: 2px; background: #242424; border-radius: 1px;
-            Rectangle { width: parent.width * root.progress; height: parent.height; background: #BDBDBD; border-radius: 1px; }
+            width: min(parent.width, 1400px);
+            height: min(parent.height, 920px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: @radial-gradient(circle, #39513529 0%, #00000000 72%);
         }
+
+        VerticalLayout {
+            padding-left: 48px;
+            padding-right: 48px;
+            padding-top: 40px;
+            padding-bottom: 48px;
+
+            Rectangle { vertical-stretch: 3; background: transparent; }
+
+            // Center Focus Stage (matching Figma 760px stage)
+            HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    max-width: 760px;
+                    background: transparent;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        Text {
+                            text: root.break-kind;
+                            color: #6E9B68;
+                            font-size: 13px;
+                            font-weight: 700;
+                            letter-spacing: 2px;
+                            horizontal-alignment: center;
+                        }
+
+                        Rectangle { height: 4px; background: transparent; }
+
+                        Text {
+                            text: root.countdown;
+                            color: #F2F5F2;
+                            font-family: "Cascadia Mono";
+                            font-size: 136px;
+                            font-weight: 400;
+                            horizontal-alignment: center;
+                        }
+
+                        Rectangle { height: 10px; background: transparent; }
+
+                        // Horizon Progress Line (760px x 2px track with gradient fill & glowing tip)
+                        Rectangle {
+                            height: 12px;
+                            background: transparent;
+
+                            Rectangle {
+                                x: 0px;
+                                y: (parent.height - self.height) / 2;
+                                width: 100%;
+                                height: 2px;
+                                border-radius: 1px;
+                                background: #1A201C;
+                            }
+
+                            horizon-fill := Rectangle {
+                                x: 0px;
+                                y: (parent.height - self.height) / 2;
+                                width: parent.width * clamp(root.progress, 0.0, 1.0);
+                                height: 2px;
+                                border-radius: 1px;
+                                background: @linear-gradient(90deg, #39513540 0%, #6E9B68 85%, #8BBF84 100%);
+                                animate width {
+                                    duration: 900ms;
+                                    easing: linear;
+                                }
+                            }
+
+                            if root.progress > 0.005: Rectangle {
+                                x: clamp(horizon-fill.width - self.width / 2, 0px, parent.width - self.width);
+                                y: (parent.height - self.height) / 2;
+                                width: 12px;
+                                height: 12px;
+                                border-radius: 6px;
+                                background: #8BBF8433;
+                                animate x {
+                                    duration: 900ms;
+                                    easing: linear;
+                                }
+
+                                Rectangle {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 6px;
+                                    height: 6px;
+                                    border-radius: 3px;
+                                    background: #8BBF84;
+                                }
+                            }
+                        }
+
+                        Rectangle { height: 32px; background: transparent; }
+
+                        Text {
+                            text: root.message;
+                            color: #F2F5F2;
+                            font-size: 24px;
+                            font-weight: 400;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            Rectangle { vertical-stretch: 2; background: transparent; }
+
+            // Bottom Controls
+            VerticalLayout {
+                spacing: 20px;
+
+                if root.show-skip || root.show-postpone: HorizontalLayout {
+                    alignment: center;
+                    spacing: 12px;
+
+                    if root.show-skip: Rectangle {
+                        width: 244px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: skip-touch.has-hover ? #131814 : #0E120F;
+                        border-width: 1px;
+                        border-color: (skip-touch.pressed || root.esc-held) ? #395135 : #242C27;
+                        clip: true;
+
+                        Timer {
+                            interval: 20ms;
+                            running: root.strict-mode && (skip-touch.pressed || (root.esc-held && key-handler.has-focus));
+                            triggered => {
+                                root.hold-progress = min(1.0, root.hold-progress + 0.01);
+                                if (root.hold-progress >= 1.0) {
+                                    root.hold-progress = 0.0;
+                                    root.esc-held = false;
+                                    root.skip-requested();
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            x: 1px;
+                            y: 1px;
+                            height: parent.height - 2px;
+                            width: (parent.width - 2px) * clamp(root.hold-progress, 0.0, 1.0);
+                            background: #1C291B;
+                            opacity: 0.7;
+                        }
+
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: root.strict-mode ? "Hold 2s to Skip · Esc" : "Skip Break · Esc";
+                            color: (skip-touch.pressed || root.esc-held) ? #F2F5F2 : #9BA69E;
+                            font-size: 13px;
+                            font-weight: 400;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        skip-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                if (!root.strict-mode) {
+                                    root.skip-requested();
+                                }
+                            }
+                            pointer-event(event) => {
+                                key-handler.focus();
+                                if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                                    if (!root.esc-held) {
+                                        root.hold-progress = 0.0;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.show-postpone: Rectangle {
+                        min-width: 132px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: postpone-touch.has-hover ? #131814 : #0E120F;
+                        border-width: 1px;
+                        border-color: postpone-touch.has-hover ? #395135 : #242C27;
+
+                        HorizontalLayout {
+                            padding-left: 22px;
+                            padding-right: 22px;
+                            Text {
+                                text: "Postpone";
+                                color: postpone-touch.has-hover ? #F2F5F2 : #9BA69E;
+                                font-size: 13px;
+                                font-weight: 400;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        postpone-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.postpone-requested();
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: root.footer-status;
+                    color: #3D4640;
+                    font-size: 12px;
+                    font-weight: 400;
+                    horizontal-alignment: center;
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; background: transparent; }
+        }
+    }
+}
+
+export component PreBreakNudgeWindow inherits Window {
+    title: "Restline pre-break";
+    preferred-width: 380px;
+    preferred-height: 136px;
+    min-width: 380px;
+    max-width: 380px;
+    min-height: 136px;
+    max-height: 136px;
+    background: #121513;
+    no-frame: true;
+    always-on-top: true;
+
+    in-out property <bool> is-shown: false;
+    in-out property <string> title-text: "Eye break in 15s";
+    in-out property <string> countdown-text: "0:15";
+    in-out property <string> subtitle-text: "20s micro break · Wrap up your current line.";
+    in-out property <float> nudge-progress: 1.0;
+
+    callback start-now-requested();
+    callback delay-2m-requested();
+    callback skip-nudge-requested();
+
+    Rectangle {
+        x: 0px;
+        y: root.is-shown ? 0px : 14px;
+        width: 100%;
+        height: 100%;
+        background: #121513;
+        border-width: 1px;
+        border-color: #242C27;
+        border-radius: 10px;
+        opacity: root.is-shown ? 1.0 : 0.0;
+
+        animate y {
+            duration: 200ms;
+            easing: ease-out;
+        }
+        animate opacity {
+            duration: 180ms;
+            easing: ease-out;
+        }
+
+        // Top 2px draining progress bar (x=16, y=1, width=348)
+        Rectangle {
+            x: 16px;
+            y: 1px;
+            width: parent.width - 32px;
+            height: 2px;
+            border-radius: 1px;
+            background: #1B211E;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width * clamp(root.nudge-progress, 0.0, 1.0);
+                height: 2px;
+                border-radius: 1px;
+                background: @linear-gradient(90deg, #395135 0%, #8BBF84 100%);
+                animate width {
+                    duration: 900ms;
+                    easing: linear;
+                }
+            }
+        }
+
+        // Header row (x=20, y=21, width=340)
         HorizontalLayout {
-            alignment: center;
-            spacing: 10px;
-            if root.show-postpone: FlatButton { label: "Postpone"; clicked => { root.postpone-requested(); } }
-            if root.show-skip: FlatButton { label: "Skip"; clicked => { root.skip-requested(); } }
+            x: 20px;
+            y: 21px;
+            width: parent.width - 40px;
+            height: 18px;
+
+            Text {
+                text: root.title-text;
+                color: #F2F5F2;
+                font-size: 14px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+
+            Text {
+                text: root.countdown-text;
+                color: #8BBF84;
+                font-family: "Cascadia Mono";
+                font-size: 13px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
         }
-        Rectangle { vertical-stretch: 1; background: transparent; }
+
+        // Subtitle (x=20, y=45)
+        Text {
+            x: 20px;
+            y: 45px;
+            width: parent.width - 40px;
+            text: root.subtitle-text;
+            color: #9BA69E;
+            font-size: 12.5px;
+            font-weight: 400;
+            overflow: elide;
+        }
+
+        // Action Buttons (x=20, y=80, width=340, height=34, spacing=10)
+        HorizontalLayout {
+            x: 20px;
+            y: 80px;
+            width: parent.width - 40px;
+            height: 34px;
+            spacing: 10px;
+
+            Rectangle {
+                width: 124px;
+                height: 34px;
+                border-radius: 7px;
+                background: start-touch.has-hover ? #456240 : #395135;
+                border-width: 1px;
+                border-color: #6E9B68;
+
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "Start Now";
+                    color: #F2F5F2;
+                    font-size: 12.5px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                start-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.start-now-requested(); }
+                }
+            }
+
+            Rectangle {
+                width: 114px;
+                height: 34px;
+                border-radius: 7px;
+                background: delay-touch.has-hover ? #212824 : #191E1B;
+                border-width: 1px;
+                border-color: #242C27;
+
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "+2m Delay";
+                    color: #9BA69E;
+                    font-size: 12.5px;
+                    font-weight: 400;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                delay-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.delay-2m-requested(); }
+                }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 34px;
+                border-radius: 7px;
+                background: nudge-skip-touch.has-hover ? #191E1B : transparent;
+                border-width: 1px;
+                border-color: #1B211E;
+
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "Skip";
+                    color: nudge-skip-touch.has-hover ? #9BA69E : #626D65;
+                    font-size: 12.5px;
+                    font-weight: 400;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                nudge-skip-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.skip-nudge-requested(); }
+                }
+            }
+        }
+    }
+}
+
+export component TrayPopoverWindow inherits Window {
+    title: "Restline tray";
+    preferred-width: 280px;
+    preferred-height: 336px;
+    min-width: 280px;
+    max-width: 280px;
+    min-height: 336px;
+    max-height: 336px;
+    background: #121513;
+    no-frame: true;
+    always-on-top: true;
+    forward-focus: tray-focus;
+
+    in-out property <bool> is-shown: false;
+    in-out property <bool> is-running: false;
+    in-out property <bool> is-paused: false;
+    in-out property <string> status-badge: "STOPPED";
+    in-out property <string> next-label: "Scheduler stopped";
+    in-out property <string> countdown-text: "--:--";
+    in-out property <string> cycle-label: "Cycle 1/4";
+    in-out property <float> work-progress: 0.0;
+    in-out property <int> active-pause-pill: 0; // 0 = none, 1 = 15m, 2 = 1h, 3 = Today
+
+    callback pause-15m-requested();
+    callback pause-1h-requested();
+    callback pause-today-requested();
+    callback take-break-requested();
+    callback postpone-5m-requested();
+    callback open-restline-requested();
+    callback close-popover-requested();
+    callback quit-requested();
+
+    tray-focus := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close-popover-requested();
+                accept
+            } else {
+                reject
+            }
+        }
+
+        // Tray_Popover_Card (280x336) with smooth slide-up + fade-in animation
+        Rectangle {
+            x: 0px;
+            y: root.is-shown ? 0px : 10px;
+            width: parent.width;
+            height: parent.height;
+            background: #121513;
+            border-width: 1px;
+            border-color: #242C27;
+            border-radius: 10px;
+            opacity: root.is-shown ? 1.0 : 0.0;
+
+            animate y {
+                duration: 180ms;
+                easing: ease-out;
+            }
+            animate opacity {
+                duration: 160ms;
+                easing: ease-out;
+            }
+
+            // Tray_Header (x=18, y=17, w=244, h=16)
+            HorizontalLayout {
+                x: 18px;
+                y: 17px;
+                width: parent.width - 36px;
+                height: 16px;
+                spacing: 8px;
+
+                Rectangle {
+                    width: 17px;
+                    height: 16px;
+                    background: transparent;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 7px;
+                        width: 14px;
+                        height: 2px;
+                        border-radius: 1px;
+                        background: root.is-running && !root.is-paused ? #6E9B68 : #626D65;
+                        animate background { duration: 180ms; }
+                    }
+
+                    Rectangle {
+                        x: 13px;
+                        y: 6px;
+                        width: 4px;
+                        height: 4px;
+                        border-radius: 2px;
+                        background: root.is-running ? (root.is-paused ? #9BA69E : #8BBF84) : #626D65;
+                        animate background { duration: 180ms; }
+                    }
+                }
+
+                Text {
+                    text: "Restline";
+                    color: #F2F5F2;
+                    font-size: 13px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+
+                Text {
+                    text: root.status-badge;
+                    color: root.is-running ? (root.is-paused ? #9BA69E : #6E9B68) : #626D65;
+                    font-size: 11px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Tray_Timer (x=18, y=46, w=244, h=82)
+            Rectangle {
+                x: 18px;
+                y: 46px;
+                width: parent.width - 36px;
+                height: 82px;
+                background: #0B0D0C;
+                border-width: 1px;
+                border-color: #1B211E;
+                border-radius: 10px;
+
+                Text {
+                    x: 16px;
+                    y: 13px;
+                    width: parent.width - 32px;
+                    text: root.next-label;
+                    color: #626D65;
+                    font-size: 11px;
+                    font-weight: 400;
+                }
+
+                HorizontalLayout {
+                    x: 16px;
+                    y: 28px;
+                    width: parent.width - 32px;
+                    height: 36px;
+
+                    Text {
+                        text: root.countdown-text;
+                        color: #F2F5F2;
+                        font-family: "Cascadia Mono";
+                        font-size: 30px;
+                        font-weight: 400;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+
+                    Text {
+                        text: root.cycle-label;
+                        color: #9BA69E;
+                        font-size: 11px;
+                        font-weight: 400;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // 2px progress bar (x=16, y=70, w=212)
+                Rectangle {
+                    x: 16px;
+                    y: 70px;
+                    width: parent.width - 32px;
+                    height: 2px;
+                    border-radius: 1px;
+                    background: #1B211E;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width * clamp(root.work-progress, 0.0, 1.0);
+                        height: 2px;
+                        border-radius: 1px;
+                        background: #6E9B68;
+                        animate width {
+                            duration: 900ms;
+                            easing: linear;
+                        }
+                    }
+                }
+            }
+
+            // Tray_PausePills (x=18, y=141, w=244, h=49)
+            Text {
+                x: 18px;
+                y: 141px;
+                text: "PAUSE";
+                color: #626D65;
+                font-size: 11px;
+                font-weight: 700;
+            }
+
+            HorizontalLayout {
+                x: 18px;
+                y: 160px;
+                width: parent.width - 36px;
+                height: 30px;
+                spacing: 8px;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 30px;
+                    border-radius: 7px;
+                    background: root.active-pause-pill == 1 ? #1C291B : (p15-touch.has-hover ? #212824 : #191E1B);
+                    border-width: 1px;
+                    border-color: root.active-pause-pill == 1 ? #6E9B68 : #242C27;
+                    animate background { duration: 120ms; }
+                    animate border-color { duration: 120ms; }
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: "15m";
+                        color: root.active-pause-pill == 1 ? #F2F5F2 : #9BA69E;
+                        font-size: 12px;
+                        font-weight: root.active-pause-pill == 1 ? 700 : 400;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    p15-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.pause-15m-requested(); }
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 30px;
+                    border-radius: 7px;
+                    background: root.active-pause-pill == 2 ? #1C291B : (p1h-touch.has-hover ? #212824 : #191E1B);
+                    border-width: 1px;
+                    border-color: root.active-pause-pill == 2 ? #6E9B68 : #242C27;
+                    animate background { duration: 120ms; }
+                    animate border-color { duration: 120ms; }
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: "1h";
+                        color: root.active-pause-pill == 2 ? #F2F5F2 : #9BA69E;
+                        font-size: 12px;
+                        font-weight: root.active-pause-pill == 2 ? 700 : 400;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    p1h-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.pause-1h-requested(); }
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 30px;
+                    border-radius: 7px;
+                    background: root.active-pause-pill == 3 ? #1C291B : (ptoday-touch.has-hover ? #212824 : #191E1B);
+                    border-width: 1px;
+                    border-color: root.active-pause-pill == 3 ? #6E9B68 : #242C27;
+                    animate background { duration: 120ms; }
+                    animate border-color { duration: 120ms; }
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: "Today";
+                        color: root.active-pause-pill == 3 ? #F2F5F2 : #9BA69E;
+                        font-size: 12px;
+                        font-weight: root.active-pause-pill == 3 ? 700 : 400;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    ptoday-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.pause-today-requested(); }
+                    }
+                }
+            }
+
+            // Tray_Actions (x=18, y=206, w=244, h=74)
+            Rectangle {
+                x: 18px;
+                y: 206px;
+                width: parent.width - 36px;
+                height: 34px;
+                border-radius: 7px;
+                background: tray-take-touch.has-hover ? #456240 : #395135;
+                border-width: 1px;
+                border-color: #6E9B68;
+                animate background { duration: 120ms; }
+
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.is-paused ? "Resume Scheduler" : "Take Break Now";
+                    color: #F2F5F2;
+                    font-size: 12.5px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                tray-take-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.take-break-requested(); }
+                }
+            }
+
+            Rectangle {
+                x: 18px;
+                y: 248px;
+                width: parent.width - 36px;
+                height: 32px;
+                border-radius: 7px;
+                background: tray-postpone-touch.has-hover && root.is-running && !root.is-paused ? #212824 : #191E1B;
+                border-width: 1px;
+                border-color: #242C27;
+                opacity: root.is-running && !root.is-paused ? 1.0 : 0.45;
+                animate background { duration: 120ms; }
+
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "Postpone +5 minutes";
+                    color: #9BA69E;
+                    font-size: 12px;
+                    font-weight: 400;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                tray-postpone-touch := TouchArea {
+                    enabled: root.is-running && !root.is-paused;
+                    mouse-cursor: self.enabled ? pointer : default;
+                    clicked => { root.postpone-5m-requested(); }
+                }
+            }
+
+            // Divider (x=18, y=294, w=244, h=1)
+            Rectangle {
+                x: 18px;
+                y: 294px;
+                width: parent.width - 36px;
+                height: 1px;
+                background: #1B211E;
+            }
+
+            // Tray_Footer (x=22, y=304, w=236)
+            HorizontalLayout {
+                x: 22px;
+                y: 304px;
+                width: parent.width - 44px;
+                height: 22px;
+
+                Rectangle {
+                    width: 96px;
+                    height: 22px;
+                    background: transparent;
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: "Open Restline";
+                        color: open-touch.has-hover ? #F2F5F2 : #9BA69E;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+
+                    open-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-restline-requested(); }
+                    }
+                }
+
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+
+                Rectangle {
+                    width: 40px;
+                    height: 22px;
+                    background: transparent;
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: "Quit";
+                        color: quit-touch.has-hover ? #F2F5F2 : #626D65;
+                        font-size: 12px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+
+                    quit-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.quit-requested(); }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -428,6 +2479,7 @@ export component RestlineTray inherits SystemTrayIcon {
     title: "Restline";
 
     Menu {
+        MenuItem { title: "Quick controls"; activated => { root.open-popover(); } }
         MenuItem { title: "Open dashboard"; activated => { root.open-dashboard(); } }
         MenuSeparator { }
         MenuItem { title: "Start / Stop scheduler"; activated => { root.toggle-scheduler(); } }
@@ -438,6 +2490,7 @@ export component RestlineTray inherits SystemTrayIcon {
         MenuItem { title: "Quit Restline"; activated => { root.quit(); } }
     }
 
+    callback open_popover();
     callback open_dashboard();
     callback toggle_scheduler();
     callback toggle_pause();

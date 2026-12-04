@@ -19,6 +19,8 @@ impl BreakKind {
 pub struct ScheduleSettings {
     pub short_interval: Duration,
     pub short_duration: Duration,
+    pub long_break_enabled: bool,
+    pub long_break_frequency: u32,
     pub long_interval: Duration,
     pub long_duration: Duration,
     pub short_postpone_duration: Duration,
@@ -34,11 +36,13 @@ impl Default for ScheduleSettings {
         Self {
             short_interval: Duration::from_secs(20 * 60),
             short_duration: Duration::from_secs(20),
-            long_interval: Duration::from_secs(60 * 60),
+            long_break_enabled: true,
+            long_break_frequency: 4,
+            long_interval: Duration::from_secs(4 * 20 * 60),
             long_duration: Duration::from_secs(5 * 60),
             short_postpone_duration: Duration::from_secs(5 * 60),
             long_postpone_duration: Duration::from_secs(5 * 60),
-            allow_skip_short: false,
+            allow_skip_short: true,
             allow_postpone_short: false,
             allow_skip_long: true,
             allow_postpone_long: true,
@@ -49,6 +53,8 @@ impl Default for ScheduleSettings {
 #[derive(Clone, Debug, Default)]
 pub struct SessionStats {
     pub completed: u32,
+    pub short_completed: u32,
+    pub long_completed: u32,
     pub skipped: u32,
     pub break_seconds: u64,
 }
@@ -74,6 +80,7 @@ pub struct Scheduler {
     paused_at: Option<Instant>,
     next_short: Option<Instant>,
     next_long: Option<Instant>,
+    cycle_micros: u32,
     active: Option<ActiveBreak>,
     postponed: Option<(BreakKind, Instant, String)>,
     stats: SessionStats,
@@ -88,19 +95,46 @@ impl Scheduler {
             paused_at: None,
             next_short: None,
             next_long: None,
+            cycle_micros: 0,
             active: None,
             postponed: None,
             stats: SessionStats::default(),
         }
     }
 
+    pub fn cycle_micros(&self) -> u32 {
+        self.cycle_micros
+    }
+
+    fn sync_long_deadline(&mut self) {
+        if !self.settings.long_break_enabled {
+            self.next_long = None;
+            return;
+        }
+        let Some(short_due) = self.next_short else {
+            self.next_long = None;
+            return;
+        };
+        let cycles_before_long = self.settings.long_break_frequency.saturating_sub(1);
+        if self.cycle_micros >= cycles_before_long {
+            self.next_long = Some(short_due);
+        } else {
+            let remaining = cycles_before_long - self.cycle_micros;
+            self.next_long = Some(short_due + self.settings.short_interval * remaining);
+        }
+    }
+
     pub fn update_settings(&mut self, settings: ScheduleSettings, now: Instant) {
         self.settings = settings;
+        let max_before_long = self.settings.long_break_frequency.saturating_sub(1);
+        if self.settings.long_break_enabled {
+            self.cycle_micros = self.cycle_micros.min(max_before_long);
+        }
         if self.running {
             // Applying new intervals starts a fresh work interval for both break types.
             // An active break keeps its current end time; the new intervals apply afterward.
             self.next_short = Some(now + self.settings.short_interval);
-            self.next_long = Some(now + self.settings.long_interval);
+            self.sync_long_deadline();
             if self.paused {
                 // The new deadlines are measured from the moment settings were applied.
                 self.paused_at = Some(now);
@@ -112,16 +146,18 @@ impl Scheduler {
         self.running = true;
         self.paused = false;
         self.paused_at = None;
+        self.cycle_micros = 0;
         self.active = None;
         self.postponed = None;
         self.next_short = Some(now + self.settings.short_interval);
-        self.next_long = Some(now + self.settings.long_interval);
+        self.sync_long_deadline();
     }
 
     pub fn stop(&mut self) {
         self.running = false;
         self.paused = false;
         self.paused_at = None;
+        self.cycle_micros = 0;
         self.active = None;
         self.postponed = None;
         self.next_short = None;
@@ -181,6 +217,20 @@ impl Scheduler {
         self.paused = false;
     }
 
+    /// Resumes from an idle pause and resets the work interval from `now`.
+    #[allow(dead_code)]
+    pub fn reset_work_cycle(&mut self, now: Instant) {
+        if !self.running {
+            return;
+        }
+        self.paused = false;
+        self.paused_at = None;
+        self.cycle_micros = 0;
+        self.postponed = None;
+        self.next_short = Some(now + self.settings.short_interval);
+        self.sync_long_deadline();
+    }
+
     pub fn trigger_now(
         &mut self,
         kind: BreakKind,
@@ -192,6 +242,47 @@ impl Scheduler {
         }
         self.begin_break(kind, message, now);
         Some(SchedulerEvent::Started)
+    }
+
+    pub fn trigger_upcoming_now(
+        &mut self,
+        message: String,
+        now: Instant,
+    ) -> Option<SchedulerEvent> {
+        if !self.running || self.active.is_some() || self.paused {
+            return None;
+        }
+        let kind = if let Some((postponed_kind, _, _)) = self.postponed.take() {
+            postponed_kind
+        } else {
+            self.next_break_kind(now).unwrap_or(BreakKind::Short)
+        };
+        self.next_short = Some(now + self.settings.short_interval);
+        self.sync_long_deadline();
+        self.begin_break(kind, message, now);
+        Some(SchedulerEvent::Started)
+    }
+
+    pub fn skip_upcoming(&mut self, now: Instant) {
+        if !self.running || self.active.is_some() {
+            return;
+        }
+        let kind = if let Some((postponed_kind, _, _)) = self.postponed.take() {
+            postponed_kind
+        } else {
+            self.next_break_kind(now).unwrap_or(BreakKind::Short)
+        };
+        self.stats.skipped = self.stats.skipped.saturating_add(1);
+        match kind {
+            BreakKind::Short => {
+                self.cycle_micros = self.cycle_micros.saturating_add(1);
+            }
+            BreakKind::Long => {
+                self.cycle_micros = 0;
+            }
+        }
+        self.next_short = Some(now + self.settings.short_interval);
+        self.sync_long_deadline();
     }
 
     pub fn tick(
@@ -210,14 +301,22 @@ impl Scheduler {
                 let duration = active.duration;
                 self.active = None;
                 self.stats.completed = self.stats.completed.saturating_add(1);
+                match kind {
+                    BreakKind::Short => {
+                        self.stats.short_completed = self.stats.short_completed.saturating_add(1);
+                        self.cycle_micros = self.cycle_micros.saturating_add(1);
+                    }
+                    BreakKind::Long => {
+                        self.stats.long_completed = self.stats.long_completed.saturating_add(1);
+                        self.cycle_micros = 0;
+                    }
+                }
                 self.stats.break_seconds =
                     self.stats.break_seconds.saturating_add(duration.as_secs());
                 // Short breaks restart the short work interval after the break. A long break
                 // resets both work clocks so the coincident short reminder is not replayed.
                 self.next_short = Some(now + self.settings.short_interval);
-                if kind == BreakKind::Long {
-                    self.next_long = Some(now + self.settings.long_interval);
-                }
+                self.sync_long_deadline();
                 return Some(SchedulerEvent::Completed);
             }
             return None;
@@ -259,8 +358,17 @@ impl Scheduler {
     }
 
     pub fn skip_current(&mut self) {
-        if self.active.take().is_some() {
+        if let Some(active) = self.active.take() {
             self.stats.skipped = self.stats.skipped.saturating_add(1);
+            match active.kind {
+                BreakKind::Short => {
+                    self.cycle_micros = self.cycle_micros.saturating_add(1);
+                }
+                BreakKind::Long => {
+                    self.cycle_micros = 0;
+                }
+            }
+            self.sync_long_deadline();
         }
     }
 
@@ -272,6 +380,53 @@ impl Scheduler {
             };
             self.postponed = Some((active.kind, now + delay, active.message));
         }
+    }
+
+    pub fn delay_next_by(&mut self, delay: Duration, now: Instant) {
+        if !self.running || self.paused || self.active.is_some() {
+            return;
+        }
+        if let Some((_, due, _)) = self.postponed.as_mut() {
+            let base = if *due > now { *due } else { now };
+            *due = base + delay;
+            return;
+        }
+        if let Some(short_due) = self.next_short.as_mut() {
+            let base = if *short_due > now { *short_due } else { now };
+            *short_due = base + delay;
+        }
+        if let Some(long_due) = self.next_long.as_mut() {
+            if let Some(short_due) = self.next_short {
+                if *long_due < short_due {
+                    let base = if *long_due > now { *long_due } else { now };
+                    *long_due = base + delay;
+                }
+            }
+        }
+    }
+
+    pub fn next_break_progress(&self, now: Instant) -> f32 {
+        if !self.running || self.paused || self.active.is_some() {
+            return 0.0;
+        }
+        let Some(remaining) = self.next_break_in(now) else {
+            return 0.0;
+        };
+        let total = if let Some((kind, _, _)) = self.postponed.as_ref() {
+            match kind {
+                BreakKind::Short => self.settings.short_postpone_duration,
+                BreakKind::Long => self.settings.long_postpone_duration,
+            }
+        } else {
+            self.settings.short_interval
+        };
+        let total_secs = total.as_secs_f32().max(1.0);
+        let remaining_secs = remaining.as_secs_f32().min(total_secs);
+        ((total_secs - remaining_secs) / total_secs).clamp(0.0, 1.0)
+    }
+
+    pub fn settings(&self) -> &ScheduleSettings {
+        &self.settings
     }
 
     pub fn next_break_in(&self, now: Instant) -> Option<Duration> {
@@ -302,7 +457,9 @@ impl Scheduler {
             return Some(*kind);
         }
         let short = self.next_short?;
-        let long = self.next_long?;
+        let Some(long) = self.next_long else {
+            return Some(BreakKind::Short);
+        };
         if long <= short || now >= long {
             Some(BreakKind::Long)
         } else {
@@ -332,6 +489,8 @@ mod tests {
         ScheduleSettings {
             short_interval: Duration::from_secs(20),
             short_duration: Duration::from_secs(2),
+            long_break_enabled: true,
+            long_break_frequency: 2,
             long_interval: Duration::from_secs(40),
             long_duration: Duration::from_secs(5),
             short_postpone_duration: Duration::from_secs(10),
@@ -453,6 +612,69 @@ mod tests {
         assert_eq!(
             scheduler.next_break_in(later),
             Some(Duration::from_secs(30))
+        );
+    }
+
+    #[test]
+    fn cadence_cycles_reset_after_long_break() {
+        let now = Instant::now();
+        let mut scheduler = Scheduler::new(settings()); // frequency = 2 (1 short, 1 long)
+        scheduler.start(now);
+        assert_eq!(scheduler.cycle_micros(), 0);
+        assert_eq!(scheduler.next_break_kind(now), Some(BreakKind::Short));
+
+        // Short break fires and completes -> next scheduled break is Long without drift.
+        assert!(matches!(
+            scheduler.tick(now + Duration::from_secs(20), "A".into(), "B".into()),
+            Some(SchedulerEvent::Started)
+        ));
+        assert!(matches!(
+            scheduler.tick(now + Duration::from_secs(22), "A".into(), "B".into()),
+            Some(SchedulerEvent::Completed)
+        ));
+        assert_eq!(scheduler.cycle_micros(), 1);
+        assert_eq!(
+            scheduler.next_break_kind(now + Duration::from_secs(22)),
+            Some(BreakKind::Long)
+        );
+        assert_eq!(
+            scheduler.next_break_in(now + Duration::from_secs(22)),
+            Some(Duration::from_secs(20))
+        );
+
+        // Long break fires and completes -> cycle counter resets back to Micro 1.
+        assert!(matches!(
+            scheduler.tick(now + Duration::from_secs(42), "A".into(), "B".into()),
+            Some(SchedulerEvent::Started)
+        ));
+        assert_eq!(
+            scheduler.active_break().map(|b| b.kind),
+            Some(BreakKind::Long)
+        );
+        assert!(matches!(
+            scheduler.tick(now + Duration::from_secs(47), "A".into(), "B".into()),
+            Some(SchedulerEvent::Completed)
+        ));
+        assert_eq!(scheduler.cycle_micros(), 0);
+        assert_eq!(
+            scheduler.next_break_kind(now + Duration::from_secs(47)),
+            Some(BreakKind::Short)
+        );
+    }
+
+    #[test]
+    fn smart_idle_reset_restarts_work_cycle() {
+        let now = Instant::now();
+        let mut scheduler = Scheduler::new(settings());
+        scheduler.start(now);
+        scheduler.pause(now + Duration::from_secs(12));
+        let resume_at = now + Duration::from_secs(200);
+        scheduler.reset_work_cycle(resume_at);
+        assert!(!scheduler.is_paused());
+        assert_eq!(scheduler.cycle_micros(), 0);
+        assert_eq!(
+            scheduler.next_break_in(resume_at),
+            Some(Duration::from_secs(20))
         );
     }
 }
