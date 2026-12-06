@@ -245,7 +245,8 @@ component BehaviorRow inherits Rectangle {
     in property <bool> checked: false;
     callback toggled();
 
-    height: 62px;
+    height: 66px;
+    vertical-stretch: 0;
     background: #121513;
     border-width: 1px;
     border-color: #1B211E;
@@ -259,6 +260,7 @@ component BehaviorRow inherits Rectangle {
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
+            min-width: 0px;
             spacing: 4px;
 
             Text {
@@ -266,6 +268,7 @@ component BehaviorRow inherits Rectangle {
                 color: #F2F5F2;
                 font-size: 13.5px;
                 font-weight: 400;
+                overflow: elide;
             }
 
             Text {
@@ -644,6 +647,7 @@ export component MainWindow inherits Window {
 
                             // Action Row (30px height)
                             HorizontalLayout {
+                                alignment: start;
                                 height: 30px;
                                 spacing: 10px;
 
@@ -688,8 +692,6 @@ export component MainWindow inherits Window {
                                     ghost: true;
                                     clicked => { root.preview-overlay-requested(); }
                                 }
-
-                                Rectangle { horizontal-stretch: 1; background: transparent; }
                             }
                         }
                     }
@@ -853,16 +855,17 @@ export component MainWindow inherits Window {
                             }
                         }
 
-                        // Stepper track + 4 nodes (420px span centered inside 532px card)
+                        // Dynamic stepper track + up to 10 cadence nodes
                         Rectangle {
-                            x: 56px;
+                            property <int> total-nodes: root.long-breaks-enabled ? clamp(root.long-frequency-cycles, 1, 10) : 4;
+                            x: total-nodes > 5 ? 34px : 56px;
                             y: 54px;
-                            width: parent.width - 112px;
+                            width: parent.width - (total-nodes > 5 ? 68px : 112px);
                             height: 44px;
                             background: transparent;
 
                             // Base horizontal line
-                            if !root.long-breaks-enabled || root.long-frequency-cycles > 1: Rectangle {
+                            if total-nodes > 1: Rectangle {
                                 x: 0px;
                                 y: 9px;
                                 width: parent.width;
@@ -871,102 +874,27 @@ export component MainWindow inherits Window {
                             }
 
                             // Active progress segment
-                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: Rectangle {
+                            if total-nodes > 1: Rectangle {
                                 x: 0px;
                                 y: 9px;
-                                width: parent.width * clamp(root.cycle-step / 3.0, 0.0, 1.0);
+                                width: parent.width * clamp(root.cycle-step / (total-nodes - 1), 0.0, 1.0);
                                 height: 2px;
                                 background: #6E9B68;
                             }
 
-                            if root.long-breaks-enabled && root.long-frequency-cycles == 2: Rectangle {
-                                x: 0px;
-                                y: 9px;
-                                width: root.cycle-step >= 3 ? parent.width : 0px;
-                                height: 2px;
-                                background: #6E9B68;
-                            }
-
-                            if root.long-breaks-enabled && root.long-frequency-cycles == 3: Rectangle {
-                                x: 0px;
-                                y: 9px;
-                                width: root.cycle-step >= 3 ? parent.width : (root.cycle-step == 1 ? parent.width / 2 : 0px);
-                                height: 2px;
-                                background: #6E9B68;
-                            }
-
-                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: CadenceStepNode {
-                                x: -48px;
+                            for idx in total-nodes: CadenceStepNode {
+                                width: total-nodes > 5 ? 46px : 96px;
+                                x: total-nodes == 1 ? (parent.width - self.width) / 2 : (parent.width * idx) / (total-nodes - 1) - self.width / 2;
                                 y: 0px;
-                                state: root.cycle-step == 0 ? 1 : (root.cycle-step > 0 ? 0 : 2);
-                                label: root.cycle-step == 0 ? "Micro 1 (Next)" : "Micro 1";
-                            }
-
-                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: CadenceStepNode {
-                                x: parent.width / 3 - 48px;
-                                y: 0px;
-                                state: root.cycle-step == 1 ? 1 : (root.cycle-step > 1 ? 0 : 2);
-                                label: root.cycle-step == 1 ? "Micro 2 (Next)" : "Micro 2";
-                            }
-
-                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: CadenceStepNode {
-                                x: (parent.width * 2) / 3 - 48px;
-                                y: 0px;
-                                state: root.cycle-step == 2 ? 1 : (root.cycle-step > 2 ? 0 : 2);
-                                label: root.cycle-step == 2 ? "Micro 3 (Next)" : "Micro 3";
-                            }
-
-                            if !root.long-breaks-enabled || root.long-frequency-cycles >= 4: CadenceStepNode {
-                                x: parent.width - 48px;
-                                y: 0px;
-                                is-long: true;
-                                state: root.cycle-step == 3 ? 1 : 2;
-                                label: root.long-step-label;
-                            }
-
-                            if root.long-breaks-enabled && root.long-frequency-cycles == 3: CadenceStepNode {
-                                x: -48px;
-                                y: 0px;
-                                state: root.cycle-step == 0 ? 1 : (root.cycle-step > 0 ? 0 : 2);
-                                label: root.cycle-step == 0 ? "Micro 1 (Next)" : "Micro 1";
-                            }
-
-                            if root.long-breaks-enabled && root.long-frequency-cycles == 3: CadenceStepNode {
-                                x: parent.width / 2 - 48px;
-                                y: 0px;
-                                state: root.cycle-step == 1 ? 1 : (root.cycle-step > 1 ? 0 : 2);
-                                label: root.cycle-step == 1 ? "Micro 2 (Next)" : "Micro 2";
-                            }
-
-                            if root.long-breaks-enabled && root.long-frequency-cycles == 3: CadenceStepNode {
-                                x: parent.width - 48px;
-                                y: 0px;
-                                is-long: true;
-                                state: root.cycle-step >= 3 ? 1 : 2;
-                                label: root.long-step-label;
-                            }
-
-                            if root.long-breaks-enabled && root.long-frequency-cycles == 2: CadenceStepNode {
-                                x: -48px;
-                                y: 0px;
-                                state: root.cycle-step >= 3 ? 0 : 1;
-                                label: root.cycle-step >= 3 ? "Micro 1" : "Micro 1 (Next)";
-                            }
-
-                            if root.long-breaks-enabled && root.long-frequency-cycles == 2: CadenceStepNode {
-                                x: parent.width - 48px;
-                                y: 0px;
-                                is-long: true;
-                                state: root.cycle-step >= 3 ? 1 : 2;
-                                label: root.long-step-label;
-                            }
-
-                            if root.long-breaks-enabled && root.long-frequency-cycles == 1: CadenceStepNode {
-                                x: (parent.width - 96px) / 2;
-                                y: 0px;
-                                is-long: true;
-                                state: 1;
-                                label: root.long-step-label;
+                                is-long: idx == total-nodes - 1;
+                                state: !root.long-breaks-enabled
+                                    ? (idx == total-nodes - 1 ? 2 : (root.cycle-step == idx ? 1 : (root.cycle-step > idx ? 0 : 2)))
+                                    : (root.cycle-step == idx ? 1 : (root.cycle-step > idx ? 0 : 2));
+                                label: idx == total-nodes - 1
+                                    ? (total-nodes > 5 && root.long-breaks-enabled ? "Long (" + root.long-duration-mins + "m)" : root.long-step-label)
+                                    : (total-nodes > 5
+                                        ? "M" + (idx + 1)
+                                        : (root.cycle-step == idx ? "Micro " + (idx + 1) + " (Next)" : "Micro " + (idx + 1)));
                             }
                         }
                     }
@@ -1009,42 +937,39 @@ export component MainWindow inherits Window {
                         PresetPill {
                             width: 126px;
                             label: "20-20-20 Classic";
-                            active: root.micro-interval-mins == 20 && root.micro-duration-secs == 20 && root.long-breaks-enabled && root.long-frequency-cycles == 4 && root.long-duration-mins == 5;
+                            active: root.micro-interval-mins == 20 && root.micro-duration-secs == 20 && root.long-frequency-cycles == 4 && root.long-duration-mins == 5;
                             clicked => {
                                 root.micro-interval-mins = 20;
                                 root.micro-duration-secs = 20;
-                                root.long-breaks-enabled = true;
                                 root.long-frequency-cycles = 4;
                                 root.long-duration-mins = 5;
-                                root.schedule-changed(20, 20, true, 4, 5);
+                                root.schedule-changed(20, 20, root.long-breaks-enabled, 4, 5);
                             }
                         }
 
                         PresetPill {
                             width: 116px;
                             label: "Deep Work 45/5";
-                            active: root.micro-interval-mins == 45 && root.micro-duration-secs == 30 && root.long-breaks-enabled && root.long-frequency-cycles == 2 && root.long-duration-mins == 5;
+                            active: root.micro-interval-mins == 45 && root.micro-duration-secs == 30 && root.long-frequency-cycles == 2 && root.long-duration-mins == 5;
                             clicked => {
                                 root.micro-interval-mins = 45;
                                 root.micro-duration-secs = 30;
-                                root.long-breaks-enabled = true;
                                 root.long-frequency-cycles = 2;
                                 root.long-duration-mins = 5;
-                                root.schedule-changed(45, 30, true, 2, 5);
+                                root.schedule-changed(45, 30, root.long-breaks-enabled, 2, 5);
                             }
                         }
 
                         PresetPill {
                             width: 110px;
                             label: "Pomodoro 25/5";
-                            active: root.micro-interval-mins == 25 && root.micro-duration-secs == 20 && root.long-breaks-enabled && root.long-frequency-cycles == 4 && root.long-duration-mins == 5;
+                            active: root.micro-interval-mins == 25 && root.micro-duration-secs == 20 && root.long-frequency-cycles == 4 && root.long-duration-mins == 5;
                             clicked => {
                                 root.micro-interval-mins = 25;
                                 root.micro-duration-secs = 20;
-                                root.long-breaks-enabled = true;
                                 root.long-frequency-cycles = 4;
                                 root.long-duration-mins = 5;
-                                root.schedule-changed(25, 20, true, 4, 5);
+                                root.schedule-changed(25, 20, root.long-breaks-enabled, 4, 5);
                             }
                         }
 
@@ -1184,13 +1109,13 @@ export component MainWindow inherits Window {
                                     enabled: root.long-breaks-enabled;
                                     value-text: root.long-frequency-cycles == 1 ? "1 cycle" : root.long-frequency-cycles + " cycles";
                                     can-decrement: root.long-frequency-cycles > 1;
-                                    can-increment: root.long-frequency-cycles < 12;
+                                    can-increment: root.long-frequency-cycles < 10;
                                     decrement => {
                                         root.long-frequency-cycles = max(1, root.long-frequency-cycles - 1);
                                         root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
                                     }
                                     increment => {
-                                        root.long-frequency-cycles = min(12, root.long-frequency-cycles + 1);
+                                        root.long-frequency-cycles = min(10, root.long-frequency-cycles + 1);
                                         root.schedule-changed(root.micro-interval-mins, root.micro-duration-secs, root.long-breaks-enabled, root.long-frequency-cycles, root.long-duration-mins);
                                     }
                                 }
@@ -1351,6 +1276,7 @@ export component MainWindow inherits Window {
                     prompts-scroll := ScrollView {
                         vertical-stretch: 1;
                         horizontal-scrollbar-policy: always-off;
+                        vertical-scrollbar-policy: always-off;
 
                         VerticalLayout {
                             width: prompts-scroll.visible-width;
@@ -1457,6 +1383,7 @@ export component MainWindow inherits Window {
                         color: #F2F5F2;
                         font-size: 20px;
                         font-weight: 700;
+                        vertical-stretch: 0;
                     }
 
                     Rectangle { height: 5px; background: transparent; }
@@ -1466,11 +1393,15 @@ export component MainWindow inherits Window {
                         color: #626D65;
                         font-size: 12.5px;
                         font-weight: 400;
+                        vertical-stretch: 0;
                     }
 
-                    Rectangle { height: 27px; background: transparent; }
+                    Rectangle { height: 21px; background: transparent; }
 
                     VerticalLayout {
+                        alignment: start;
+                        height: 378px;
+                        vertical-stretch: 0;
                         spacing: 12px;
 
                         BehaviorRow {

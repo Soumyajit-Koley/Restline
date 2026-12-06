@@ -66,7 +66,7 @@ fn encode_schedule_settings(cfg: &ScheduleSettings) -> String {
     let short_mins = (cfg.short_interval.as_secs() / 60).clamp(1, 180);
     let short_secs = cfg.short_duration.as_secs().clamp(5, 300);
     let long_enabled = u8::from(cfg.long_break_enabled);
-    let freq = cfg.long_break_frequency.clamp(1, 12);
+    let freq = cfg.long_break_frequency.clamp(1, 10);
     let long_mins = (cfg.long_duration.as_secs() / 60).clamp(1, 60);
     format!(
         "short_interval_mins={short_mins}\n\
@@ -82,7 +82,7 @@ fn decode_schedule_settings(content: &str) -> ScheduleSettings {
     let mut short_mins = (cfg.short_interval.as_secs() / 60).clamp(1, 180);
     let mut short_secs = cfg.short_duration.as_secs().clamp(5, 300);
     let mut long_enabled = cfg.long_break_enabled;
-    let mut freq = cfg.long_break_frequency.clamp(1, 12);
+    let mut freq = cfg.long_break_frequency.clamp(1, 10);
     let mut long_mins = (cfg.long_duration.as_secs() / 60).clamp(1, 60);
 
     for line in content.lines() {
@@ -104,7 +104,7 @@ fn decode_schedule_settings(content: &str) -> ScheduleSettings {
                 }
                 "long_break_frequency" => {
                     if let Ok(v) = trimmed.parse::<u32>() {
-                        freq = v.clamp(1, 12);
+                        freq = v.clamp(1, 10);
                     }
                 }
                 "long_duration_mins" => {
@@ -487,7 +487,7 @@ fn set_dashboard_snapshot(
     };
     ui.set_long_step_label(long_step.into());
 
-    let freq = cfg.long_break_frequency.max(1);
+    let freq = cfg.long_break_frequency.clamp(1, 10);
     let cadence_text = if !cfg.long_break_enabled {
         "Long breaks disabled".to_string()
     } else if freq == 1 {
@@ -506,11 +506,9 @@ fn set_dashboard_snapshot(
         || cycles_before_long == 0
         || micro_in_cycle >= cycles_before_long
     {
-        3
-    } else if freq == 3 {
-        micro_in_cycle.min(1) as i32
+        cycles_before_long as i32
     } else {
-        micro_in_cycle.min(2) as i32
+        micro_in_cycle.min(cycles_before_long) as i32
     };
     ui.set_cycle_step(cycle_step);
 
@@ -881,7 +879,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         slint::BackendSelector::new()
             .with_winit_window_attributes_hook(|attrs| {
-                attrs.with_corner_preference(CornerPreference::Round)
+                attrs
+                    .with_transparent(false)
+                    .with_corner_preference(CornerPreference::Round)
             })
             .select()?;
     }
@@ -901,6 +901,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 && let Some(is_max) = win.with_winit_window(|w| w.is_maximized())
             {
                 ui.set_is_maximized(is_max);
+                #[cfg(windows)]
+                {
+                    use winit::platform::windows::{CornerPreference, WindowExtWindows};
+                    win.with_winit_window(|w| {
+                        w.set_corner_preference(if is_max {
+                            CornerPreference::DoNotRound
+                        } else {
+                            CornerPreference::Round
+                        });
+                    });
+                }
             }
             EventResult::Propagate
         });
@@ -961,7 +972,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     ui.set_micro_duration_secs(initial_settings.short_duration.as_secs().clamp(5, 300) as i32);
     ui.set_long_breaks_enabled(initial_settings.long_break_enabled);
-    ui.set_long_frequency_cycles(initial_settings.long_break_frequency.clamp(1, 12) as i32);
+    ui.set_long_frequency_cycles(initial_settings.long_break_frequency.clamp(1, 10) as i32);
     ui.set_long_duration_mins((initial_settings.long_duration.as_secs() / 60).clamp(1, 60) as i32);
     ui.set_strict_mode_enabled(true);
     ui.set_prebreak_nudge_enabled(true);
@@ -1265,7 +1276,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                   long_duration_mins| {
                 let short_mins = (micro_interval_mins.max(1) as u64).clamp(1, 180);
                 let short_secs = (micro_duration_secs.max(5) as u64).clamp(5, 300);
-                let freq = (long_frequency.max(1) as u32).clamp(1, 12);
+                let freq = (long_frequency.max(1) as u32).clamp(1, 10);
                 let long_mins = (long_duration_mins.max(1) as u64).clamp(1, 60);
 
                 let mut new_settings = settings.borrow().clone();
