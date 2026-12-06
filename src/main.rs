@@ -874,11 +874,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
+    #[cfg(windows)]
+    {
+        use slint::winit_030::winit::platform::windows::{
+            CornerPreference, WindowAttributesExtWindows,
+        };
+        slint::BackendSelector::new()
+            .with_winit_window_attributes_hook(|attrs| {
+                attrs.with_corner_preference(CornerPreference::Round)
+            })
+            .select()?;
+    }
+
     let ui = MainWindow::new()?;
     let tray = RestlineTray::new()?;
     let break_window = BreakWindow::new()?;
     let nudge_window = PreBreakNudgeWindow::new()?;
     let popover_window = TrayPopoverWindow::new()?;
+
+    {
+        use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
+        let ui_weak = ui.as_weak();
+        ui.window().on_winit_window_event(move |win, event| {
+            if matches!(event, winit::event::WindowEvent::Resized(_))
+                && let Some(ui) = ui_weak.upgrade()
+                && let Some(is_max) = win.with_winit_window(|w| w.is_maximized())
+            {
+                ui.set_is_maximized(is_max);
+            }
+            EventResult::Propagate
+        });
+    }
+
+    #[cfg(windows)]
+    {
+        use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
+        use winit::platform::windows::{CornerPreference, WindowExtWindows};
+        break_window.window().on_winit_window_event(|win, event| {
+            if matches!(event, winit::event::WindowEvent::Resized(_)) {
+                win.with_winit_window(|w| w.set_corner_preference(CornerPreference::DoNotRound));
+            }
+            EventResult::Propagate
+        });
+    }
 
     let schedule_path = config_file_path("schedule.tsv");
     let initial_settings = load_schedule_settings_from(schedule_path.as_ref());
@@ -1188,6 +1226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(ui) = ui_weak.upgrade() {
                 let is_max = ui.window().is_maximized();
                 ui.window().set_maximized(!is_max);
+                ui.set_is_maximized(!is_max);
             }
         });
     }

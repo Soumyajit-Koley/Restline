@@ -40,6 +40,36 @@ component FlatButton inherits Rectangle {
     }
 }
 
+component CloseIconButton inherits Rectangle {
+    callback clicked();
+
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: close-icon-touch.pressed ? #A32828 : (close-icon-touch.has-hover ? #C93B3B : transparent);
+    animate background { duration: 120ms; }
+
+    Path {
+        x: 7px;
+        y: 7px;
+        width: 10px;
+        height: 10px;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        stroke: (close-icon-touch.has-hover || close-icon-touch.pressed) ? #F2F5F2 : #626D65;
+        stroke-width: 1.4px;
+        MoveTo { x: 1; y: 1; }
+        LineTo { x: 9; y: 9; }
+        MoveTo { x: 9; y: 1; }
+        LineTo { x: 1; y: 9; }
+    }
+
+    close-icon-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 component SidebarTab inherits Rectangle {
     in property <string> label: "";
     in property <bool> active: false;
@@ -392,6 +422,7 @@ export component MainWindow inherits Window {
     in-out property <string> prompts-summary: "ACTIVE LIBRARY (4 OF 5 ENABLED)";
     in-out property <[PromptItem]> prompt-items: [];
     in-out property <bool> close-dialog-visible: false;
+    in-out property <bool> is-maximized: false;
 
     callback start-requested();
     callback pause-resume-requested();
@@ -421,6 +452,8 @@ export component MainWindow inherits Window {
         background: #0B0D0C;
         border-width: 1px;
         border-color: #242C27;
+        border-radius: root.is-maximized ? 0px : 8px;
+        clip: true;
 
         HorizontalLayout {
             spacing: 0px;
@@ -507,6 +540,7 @@ export component MainWindow inherits Window {
 
                 // Tab 0: Overview (exact 800x540 Figma layout)
                 if root.active-tab == 0: VerticalLayout {
+                    alignment: start;
                     padding-left: 32px;
                     padding-right: 32px;
                     padding-top: 32px;
@@ -649,11 +683,13 @@ export component MainWindow inherits Window {
                                 }
 
                                 FlatButton {
-                                    horizontal-stretch: 1;
+                                    width: 124px;
                                     label: "Preview Overlay";
                                     ghost: true;
                                     clicked => { root.preview-overlay-requested(); }
                                 }
+
+                                Rectangle { horizontal-stretch: 1; background: transparent; }
                             }
                         }
                     }
@@ -934,10 +970,13 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+
+                    Rectangle { vertical-stretch: 1; background: transparent; }
                 }
 
                 // Tab 1: Schedule (exact 800x540 Figma layout)
                 if root.active-tab == 1: VerticalLayout {
+                    alignment: start;
                     padding-left: 32px;
                     padding-right: 32px;
                     padding-top: 32px;
@@ -1187,6 +1226,8 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+
+                    Rectangle { vertical-stretch: 1; background: transparent; }
                 }
 
                 // Tab 2: Messages (exact 800x540 Figma layout)
@@ -1404,6 +1445,7 @@ export component MainWindow inherits Window {
 
                 // Tab 3: Behavior (exact 800x540 Figma layout)
                 if root.active-tab == 3: VerticalLayout {
+                    alignment: start;
                     padding-left: 32px;
                     padding-right: 32px;
                     padding-top: 32px;
@@ -1481,6 +1523,8 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+
+                    Rectangle { vertical-stretch: 1; background: transparent; }
                 }
 
                 // Frameless top drag strip
@@ -1500,6 +1544,7 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     x: parent.width - self.width - 12px;
                     y: 12px;
+                    width: 80px;
                     height: 24px;
                     spacing: 4px;
 
@@ -1508,13 +1553,16 @@ export component MainWindow inherits Window {
                         width: 24px;
                         height: 24px;
                         border-radius: 5px;
-                        background: min-touch.has-hover ? #191E1B : transparent;
+                        background: min-touch.pressed ? #395135 : (min-touch.has-hover ? #191E1B : transparent);
+                        border-width: min-touch.pressed ? 1px : 0px;
+                        border-color: #6E9B68;
+                        animate background { duration: 120ms; }
                         Rectangle {
                             x: 7px;
                             y: 11px;
                             width: 10px;
                             height: 1.5px;
-                            background: min-touch.has-hover ? #F2F5F2 : #626D65;
+                            background: (min-touch.pressed || min-touch.has-hover) ? #F2F5F2 : #626D65;
                         }
                         min-touch := TouchArea {
                             mouse-cursor: pointer;
@@ -1528,6 +1576,7 @@ export component MainWindow inherits Window {
                         height: 24px;
                         border-radius: 5px;
                         background: max-touch.has-hover ? #191E1B : transparent;
+                        animate background { duration: 120ms; }
                         Rectangle {
                             x: 7px;
                             y: 7px;
@@ -1544,29 +1593,8 @@ export component MainWindow inherits Window {
                     }
 
                     // Close
-                    Rectangle {
-                        width: 24px;
-                        height: 24px;
-                        border-radius: 5px;
-                        background: close-touch.has-hover ? #191E1B : transparent;
-                        Path {
-                            x: 7px;
-                            y: 7px;
-                            width: 10px;
-                            height: 10px;
-                            viewbox-width: 10;
-                            viewbox-height: 10;
-                            stroke: close-touch.has-hover ? #F2F5F2 : #626D65;
-                            stroke-width: 1.4px;
-                            MoveTo { x: 1; y: 1; }
-                            LineTo { x: 9; y: 9; }
-                            MoveTo { x: 9; y: 1; }
-                            LineTo { x: 1; y: 9; }
-                        }
-                        close-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.close-dialog-visible = true; }
-                        }
+                    CloseIconButton {
+                        clicked => { root.close-dialog-visible = true; }
                     }
                 }
             }
@@ -1576,19 +1604,27 @@ export component MainWindow inherits Window {
     if root.close-dialog-visible: Rectangle {
         x: 0px; y: 0px; width: 100%; height: 100%;
         background: #000000B8;
+        TouchArea { }
         Rectangle {
             width: 380px; height: 196px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             background: #121513; border-width: 1px; border-color: #242C27; border-radius: 12px;
+            TouchArea { }
             VerticalLayout { padding: 22px; spacing: 14px;
                 Text { text: "Close Restline?"; color: #F2F5F2; font-size: 18px; font-weight: 700; }
                 Text { text: "Keep reminders running in the system tray, or exit the application completely?"; color: #9BA69E; font-size: 12.5px; wrap: word-wrap; }
                 Rectangle { vertical-stretch: 1; background: transparent; }
                 HorizontalLayout { alignment: end; spacing: 10px;
-                    FlatButton { label: "Minimize to tray"; clicked => { root.close-dialog-visible = false; root.confirm-minimize(); } }
-                    FlatButton { label: "Exit"; primary: true; clicked => { root.confirm-exit(); } }
+                    FlatButton { label: "Minimize to tray"; primary: true; clicked => { root.close-dialog-visible = false; root.confirm-minimize(); } }
+                    FlatButton { label: "Exit"; clicked => { root.confirm-exit(); } }
                 }
+            }
+            // Cancel (dismiss close dialog)
+            CloseIconButton {
+                x: parent.width - self.width - 14px;
+                y: 14px;
+                clicked => { root.close-dialog-visible = false; }
             }
         }
     }
@@ -1665,8 +1701,7 @@ export component BreakWindow inherits Window {
                 alignment: center;
 
                 Rectangle {
-                    horizontal-stretch: 1;
-                    max-width: 760px;
+                    width: min(760px, root.width - 96px);
                     background: transparent;
 
                     VerticalLayout {

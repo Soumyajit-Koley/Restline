@@ -9,7 +9,7 @@ license = "MIT"
 authors = ["Restline contributors"]
 
 [dependencies]
-slint = { version = "~1.19.1", default-features = false, features = ["compat-1-18", "std", "accessibility", "backend-winit", "renderer-software", "system-tray"] }
+slint = { version = "~1.19.1", default-features = false, features = ["compat-1-18", "std", "accessibility", "backend-winit", "renderer-software", "system-tray", "unstable-winit-030"] }
 single-instance = "0.3.3"
 
 [target.'cfg(windows)'.dependencies]
